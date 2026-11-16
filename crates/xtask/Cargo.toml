@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 anyhow.workspace = true
 hs-api-types.workspace = true
+hs-identity.workspace = true
 serde_json.workspace = true
 utoipa.workspace = true
 

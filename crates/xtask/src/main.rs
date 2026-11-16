@@ -44,7 +44,9 @@ fn repo_root() -> PathBuf {
 /// Each service merges its document here as it lands, e.g.
 /// `doc.merge(hs_identity::openapi());`
 fn v1_spec() -> utoipa::openapi::OpenApi {
-    hs_api_types::v1::openapi()
+    let mut doc = hs_api_types::v1::openapi();
+    doc.merge(hs_identity::openapi());
+    doc
 }
 
 fn openapi(check: bool) -> Result<()> {

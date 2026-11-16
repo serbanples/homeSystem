@@ -32,9 +32,15 @@ base64 = "0.23"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros", "uuid", "time"] }
 uuid = { version = "1", features = ["v7", "serde"] }
 time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
+utoipa-axum = "0.3"
+argon2 = "0.6"
+sha2 = "0.11"
+subtle = "2"
+clap = { version = "4", features = ["derive", "env"] }
 
 hs-core = { path = "crates/hs-core" }
 hs-api-types = { path = "crates/hs-api-types" }
+hs-identity = { path = "crates/hs-identity" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

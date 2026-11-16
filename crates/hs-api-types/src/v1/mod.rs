@@ -5,7 +5,10 @@ mod identity;
 mod page;
 
 pub use error::{ApiError, ErrorCode};
-pub use identity::Role;
+pub use identity::{
+    ChangePasswordRequest, CreateUserRequest, LoginRequest, RefreshRequest, Role, Session,
+    TokenResponse, UpdateUserRequest, User,
+};
 pub use page::{Page, PageQuery, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT};
 
 use utoipa::{
