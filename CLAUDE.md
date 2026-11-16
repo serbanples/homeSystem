@@ -19,6 +19,13 @@ There is no hosted CI. Before committing, run all checks locally:
 ```sh
 scripts/check.sh            # rust fmt/clippy/test, pnpm install/typecheck/lint/test, nix flake check
 scripts/check.sh --no-nix   # skip the slow nix step
+scripts/check.sh --e2e      # also run the Playwright browser tests against a real stack
+```
+
+Run the whole system locally (identity + drive on Unix sockets behind the gateway; state in `.dev/`, first run creates `admin` / `homesystem-dev`):
+```sh
+scripts/dev.sh --build-web                 # http://127.0.0.1:8080
+pnpm --filter @homesystem/web dev          # optional: hot-reload UI on :5173, proxies /api to :8080
 ```
 Nix runs natively if installed, otherwise inside a `nixos/nix` Docker container. Nix only sees git-tracked files, so `git add` new files first.
 

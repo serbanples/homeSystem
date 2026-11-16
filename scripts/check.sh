@@ -3,6 +3,7 @@
 #
 #   scripts/check.sh            # rust + clients + nix
 #   scripts/check.sh --no-nix   # skip the (slow) nix flake check
+#   scripts/check.sh --e2e      # also run the browser end-to-end tests (Playwright)
 #
 # Nix runs natively if installed, otherwise in a `nixos/nix` Docker container
 # (store cached in the `hs-nix-store` volume). Nix only sees git-tracked files,
@@ -11,10 +12,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 run_nix=1
+run_e2e=0
 for arg in "$@"; do
   case "$arg" in
     --no-nix) run_nix=0 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    --e2e) run_e2e=1 ;;
+    -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
     *) echo "unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
@@ -67,6 +70,11 @@ rm -f "$fresh"
 pnpm typecheck
 pnpm lint
 pnpm test
+
+if [ "$run_e2e" = 1 ]; then
+  step "web: end-to-end (Playwright, real stack)"
+  (cd clients/web && pnpm exec playwright install chromium >/dev/null && pnpm e2e)
+fi
 
 if [ "$run_nix" = 1 ]; then
   step "nix: flake check"

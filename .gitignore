@@ -22,3 +22,10 @@ result-*
 .DS_Store
 .idea/
 .vscode/
+
+# Local dev stack (scripts/dev.sh)
+/.dev/
+
+# Playwright
+clients/web/test-results/
+clients/web/playwright-report/
