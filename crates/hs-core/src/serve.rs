@@ -6,20 +6,54 @@ use anyhow::Context;
 use axum::Router;
 use serde::{Deserialize, Serialize};
 
-/// Where a service listens. In config: `listen = { tcp = "127.0.0.1:8080" }` or
-/// `listen = { unix = "/run/homesystem/drive.sock" }` (services behind the gateway
-/// use Unix sockets in production).
+/// Where a service listens, written as one string in config:
+/// `"127.0.0.1:8080"` (TCP) or `"unix:/run/homesystem/drive.sock"` (Unix socket;
+/// services behind the gateway use these in production).
+///
+/// A plain string (rather than a `{ tcp = .. }` table) matters for layered config:
+/// an env override replaces the default instead of being merged into it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(try_from = "String", into = "String")]
 pub enum Listen {
     Tcp(SocketAddr),
     Unix(PathBuf),
 }
 
+impl std::str::FromStr for Listen {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        if let Some(path) = s.strip_prefix("unix:") {
+            if path.is_empty() {
+                return Err("unix socket path is empty".into());
+            }
+            return Ok(Self::Unix(path.into()));
+        }
+        s.parse()
+            .map(Self::Tcp)
+            .map_err(|_| format!("`{s}` is neither `host:port` nor `unix:/path`"))
+    }
+}
+
+impl TryFrom<String> for Listen {
+    type Error = String;
+
+    fn try_from(s: String) -> Result<Self, Self::Error> {
+        s.parse()
+    }
+}
+
+impl From<Listen> for String {
+    fn from(listen: Listen) -> Self {
+        listen.to_string()
+    }
+}
+
 impl std::fmt::Display for Listen {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Tcp(addr) => write!(f, "http://{addr}"),
+            Self::Tcp(addr) => write!(f, "{addr}"),
             Self::Unix(path) => write!(f, "unix:{}", path.display()),
         }
     }
@@ -57,7 +91,8 @@ pub async fn serve(router: Router, listen: &Listen) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn shutdown_signal() {
+/// Resolves on SIGINT or SIGTERM.
+pub async fn shutdown_signal() {
     let ctrl_c = async {
         let _ = tokio::signal::ctrl_c().await;
     };
