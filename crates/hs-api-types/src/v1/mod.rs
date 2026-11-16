@@ -40,7 +40,8 @@ pub const BEARER_SCHEME: &str = "bearer";
         version = "1.0.0",
     ),
     servers((url = "/api/v1")),
-    components(schemas(ApiError, ErrorCode, Role)),
+    // Schemas only used as path/query parameters must be listed here explicitly.
+    components(schemas(ApiError, ErrorCode, Role, Space)),
     modifiers(&BearerAuth),
 )]
 struct BaseDoc;

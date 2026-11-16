@@ -51,7 +51,16 @@ fn v1_spec() -> utoipa::openapi::OpenApi {
 }
 
 fn openapi(check: bool) -> Result<()> {
-    let mut rendered = serde_json::to_string_pretty(&v1_spec())?;
+    let spec = serde_json::to_value(v1_spec())?;
+    let dangling = dangling_refs(&spec);
+    if !dangling.is_empty() {
+        bail!(
+            "the spec references schemas that are not defined (register them in \
+             hs_api_types::v1 BaseDoc components): {}",
+            dangling.join(", ")
+        );
+    }
+    let mut rendered = serde_json::to_string_pretty(&spec)?;
     rendered.push('\n');
     let path = repo_root().join(SPEC_PATH);
 
@@ -67,4 +76,30 @@ fn openapi(check: bool) -> Result<()> {
         println!("wrote {SPEC_PATH}");
     }
     Ok(())
+}
+
+/// Every `$ref` in the document that doesn't point at an existing component.
+fn dangling_refs(spec: &serde_json::Value) -> Vec<String> {
+    fn walk(value: &serde_json::Value, refs: &mut Vec<String>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                if let Some(serde_json::Value::String(r)) = map.get("$ref") {
+                    refs.push(r.clone());
+                }
+                map.values().for_each(|v| walk(v, refs));
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|v| walk(v, refs)),
+            _ => {}
+        }
+    }
+    let mut refs = Vec::new();
+    walk(spec, &mut refs);
+    refs.sort();
+    refs.dedup();
+    refs.into_iter()
+        .filter(|r| {
+            let pointer = r.strip_prefix('#').unwrap_or(r);
+            spec.pointer(pointer).is_none()
+        })
+        .collect()
 }

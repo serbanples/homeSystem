@@ -1,26 +1,460 @@
 {
-  "openapi": "3.1.0",
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "description": "Body of every non-2xx response from the API.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per-field validation messages for `bad_request`, keyed by camelCase field name.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "message": {
+            "description": "Human-readable description, safe to show to users; not stable across versions.",
+            "type": "string"
+          },
+          "requestId": {
+            "description": "Correlates the error with server logs.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "ChangePasswordRequest": {
+        "properties": {
+          "currentPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type": "object"
+      },
+      "CreateFolderRequest": {
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "CreateUserRequest": {
+        "properties": {
+          "displayName": {
+            "description": "Defaults to the username.",
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password",
+          "role"
+        ],
+        "type": "object"
+      },
+      "Entry": {
+        "description": "A file or folder.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "mimeType": {
+            "description": "Guessed from the extension; files only.",
+            "type": "string"
+          },
+          "modifiedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path within the space, e.g. `/Photos/2026/beach.jpg`.",
+            "type": "string"
+          },
+          "size": {
+            "description": "Bytes; 0 for folders.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "path",
+          "kind",
+          "size",
+          "modifiedAt"
+        ],
+        "type": "object"
+      },
+      "EntryKind": {
+        "enum": [
+          "file",
+          "folder"
+        ],
+        "type": "string"
+      },
+      "ErrorCode": {
+        "description": "Machine-readable error category. Clients branch on this, never on `message`.",
+        "enum": [
+          "bad_request",
+          "unauthorized",
+          "forbidden",
+          "not_found",
+          "conflict",
+          "payload_too_large",
+          "rate_limited",
+          "internal",
+          "unavailable"
+        ],
+        "type": "string"
+      },
+      "LoginRequest": {
+        "properties": {
+          "deviceName": {
+            "description": "Shown in the user's session list, e.g. \"Ana's iPhone\".",
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "type": "object"
+      },
+      "MoveRequest": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "overwrite": {
+            "description": "Replace an existing file at `to` (never replaces folders).",
+            "type": "boolean"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "Page_Entry": {
+        "description": "A page of results using cursor pagination (stable under concurrent inserts,\nunlike offsets).",
+        "properties": {
+          "items": {
+            "items": {
+              "description": "A file or folder.",
+              "properties": {
+                "kind": {
+                  "$ref": "#/components/schemas/EntryKind"
+                },
+                "mimeType": {
+                  "description": "Guessed from the extension; files only.",
+                  "type": "string"
+                },
+                "modifiedAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Absolute path within the space, e.g. `/Photos/2026/beach.jpg`.",
+                  "type": "string"
+                },
+                "size": {
+                  "description": "Bytes; 0 for folders.",
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "name",
+                "path",
+                "kind",
+                "size",
+                "modifiedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as `cursor` to fetch the next page; absent on the last page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Page_User": {
+        "description": "A page of results using cursor pagination (stable under concurrent inserts,\nunlike offsets).",
+        "properties": {
+          "items": {
+            "items": {
+              "description": "A user account.",
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "disabled": {
+                  "description": "Disabled users cannot log in or refresh tokens.",
+                  "type": "boolean"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "role": {
+                  "$ref": "#/components/schemas/Role"
+                },
+                "username": {
+                  "description": "Unique login name (lowercase letters, digits, `.`, `_`, `-`).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "username",
+                "displayName",
+                "role",
+                "disabled",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as `cursor` to fetch the next page; absent on the last page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "RefreshRequest": {
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ],
+        "type": "object"
+      },
+      "Role": {
+        "description": "What a user is allowed to do on the server.",
+        "enum": [
+          "admin",
+          "member",
+          "child"
+        ],
+        "type": "string"
+      },
+      "Session": {
+        "description": "A logged-in device.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "current": {
+            "description": "True for the session making this request.",
+            "type": "boolean"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "deviceName",
+          "createdAt",
+          "lastUsedAt",
+          "current"
+        ],
+        "type": "object"
+      },
+      "Space": {
+        "description": "Which storage area a path refers to.",
+        "enum": [
+          "home",
+          "shared"
+        ],
+        "type": "string"
+      },
+      "TokenResponse": {
+        "description": "Issued on login and refresh.",
+        "properties": {
+          "accessToken": {
+            "description": "Send as `Authorization: Bearer <accessToken>`.",
+            "type": "string"
+          },
+          "expiresIn": {
+            "description": "Seconds until the access token expires.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "refreshToken": {
+            "description": "Single-use: exchange at `/auth/refresh` for a new pair. Reusing an old\nrefresh token revokes the whole session.",
+            "type": "string"
+          },
+          "tokenType": {
+            "description": "Always `Bearer`.",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn",
+          "refreshToken",
+          "user"
+        ],
+        "type": "object"
+      },
+      "UpdateUserRequest": {
+        "description": "Fields to change; omitted fields stay as they are.",
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "password": {
+            "description": "Admin password reset; revokes all of the user's sessions.",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "type": "object"
+      },
+      "User": {
+        "description": "A user account.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "disabled": {
+            "description": "Disabled users cannot log in or refresh tokens.",
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "username": {
+            "description": "Unique login name (lowercase letters, digits, `.`, `_`, `-`).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "displayName",
+          "role",
+          "disabled",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "bearerFormat": "JWT",
+        "description": "Short-lived access token issued by the identity service.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
   "info": {
-    "title": "homeSystem API",
     "description": "Public API of a homeSystem home server, used by first-party clients and third-party apps.",
     "license": {
-      "name": "AGPL-3.0-or-later",
-      "identifier": "AGPL-3.0-or-later"
+      "identifier": "AGPL-3.0-or-later",
+      "name": "AGPL-3.0-or-later"
     },
+    "title": "homeSystem API",
     "version": "1.0.0"
   },
-  "servers": [
-    {
-      "url": "/api/v1"
-    }
-  ],
+  "openapi": "3.1.0",
   "paths": {
     "/auth/login": {
       "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Log in with username and password.",
         "operationId": "login",
         "requestBody": {
           "content": {
@@ -43,34 +477,34 @@
             }
           },
           "401": {
-            "description": "Wrong username or password",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
               }
-            }
+            },
+            "description": "Wrong username or password"
           },
           "403": {
-            "description": "Account disabled",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
               }
-            }
+            },
+            "description": "Account disabled"
           }
-        }
+        },
+        "summary": "Log in with username and password.",
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/auth/logout": {
       "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Log out this device (revokes its session; the access token expires on its own).",
         "operationId": "logout",
         "responses": {
           "204": {},
@@ -88,15 +522,15 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "Log out this device (revokes its session; the access token expires on its own).",
+        "tags": [
+          "auth"
         ]
       }
     },
     "/auth/refresh": {
       "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Exchange a refresh token for a new token pair. The old refresh token stops\nworking; presenting it again revokes the session.",
         "operationId": "refresh",
         "requestBody": {
           "content": {
@@ -119,38 +553,38 @@
             }
           },
           "401": {
-            "description": "Invalid, expired, reused or revoked refresh token",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
               }
-            }
+            },
+            "description": "Invalid, expired, reused or revoked refresh token"
           }
-        }
+        },
+        "summary": "Exchange a refresh token for a new token pair. The old refresh token stops\nworking; presenting it again revokes the session.",
+        "tags": [
+          "auth"
+        ]
       }
     },
     "/drive/{space}/content": {
       "get": {
-        "tags": [
-          "drive"
-        ],
-        "summary": "Download a file. Supports `Range` (seeking, resuming) and conditional requests.",
         "operationId": "download",
         "parameters": [
           {
-            "name": "space",
             "in": "path",
+            "name": "space",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/Space"
             }
           },
           {
-            "name": "path",
-            "in": "query",
             "description": "Absolute path within the space, starting with `/` (`/` is the space root).",
+            "in": "query",
+            "name": "path",
             "required": true,
             "schema": {
               "type": "string"
@@ -159,10 +593,10 @@
         ],
         "responses": {
           "200": {
-            "description": "File bytes",
             "content": {
               "application/octet-stream": {}
-            }
+            },
+            "description": "File bytes"
           },
           "206": {
             "description": "Requested byte range"
@@ -181,36 +615,36 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "Download a file. Supports `Range` (seeking, resuming) and conditional requests.",
+        "tags": [
+          "drive"
         ]
       },
       "put": {
-        "tags": [
-          "drive"
-        ],
-        "summary": "Upload a file as the raw request body (best for small files; large files use\nresumable uploads). Returns 201 when created, 200 when replaced.",
         "operationId": "upload",
         "parameters": [
           {
-            "name": "space",
             "in": "path",
+            "name": "space",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/Space"
             }
           },
           {
-            "name": "path",
-            "in": "query",
             "description": "Destination file path; the parent folder must exist.",
+            "in": "query",
+            "name": "path",
             "required": true,
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "overwrite",
-            "in": "query",
             "description": "Replace an existing file instead of failing with `conflict`.",
+            "in": "query",
+            "name": "overwrite",
             "required": false,
             "schema": {
               "type": "boolean"
@@ -221,12 +655,12 @@
           "content": {
             "application/octet-stream": {
               "schema": {
-                "type": "array",
                 "items": {
-                  "type": "integer",
                   "format": "int32",
-                  "minimum": 0
-                }
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
               }
             }
           },
@@ -234,14 +668,14 @@
         },
         "responses": {
           "200": {
-            "description": "Replaced an existing file",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Entry"
                 }
               }
-            }
+            },
+            "description": "Replaced an existing file"
           },
           "201": {
             "content": {
@@ -266,53 +700,53 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "Upload a file as the raw request body (best for small files; large files use\nresumable uploads). Returns 201 when created, 200 when replaced.",
+        "tags": [
+          "drive"
         ]
       }
     },
     "/drive/{space}/entries": {
       "get": {
-        "tags": [
-          "drive"
-        ],
-        "summary": "List a folder: folders first, then files, by name.",
         "operationId": "list_entries",
         "parameters": [
           {
-            "name": "space",
             "in": "path",
+            "name": "space",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/Space"
             }
           },
           {
-            "name": "path",
-            "in": "query",
             "description": "Folder to list (`/` for the root).",
+            "in": "query",
+            "name": "path",
             "required": false,
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "cursor",
-            "in": "query",
             "description": "Opaque cursor from a previous page's `nextCursor`.",
+            "in": "query",
+            "name": "cursor",
             "required": false,
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "limit",
-            "in": "query",
             "description": "Maximum entries (1–500, default 50).",
+            "in": "query",
+            "name": "limit",
             "required": false,
             "schema": {
-              "type": "integer",
               "format": "int32",
               "maximum": 500,
-              "minimum": 1
+              "minimum": 1,
+              "type": "integer"
             }
           }
         ],
@@ -340,80 +774,29 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "List a folder: folders first, then files, by name.",
+        "tags": [
+          "drive"
         ]
       }
     },
     "/drive/{space}/entry": {
-      "get": {
-        "tags": [
-          "drive"
-        ],
-        "summary": "Details of a file or folder.",
-        "operationId": "get_entry",
-        "parameters": [
-          {
-            "name": "space",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/Space"
-            }
-          },
-          {
-            "name": "path",
-            "in": "query",
-            "description": "Absolute path within the space, starting with `/` (`/` is the space root).",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Entry"
-                }
-              }
-            }
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      },
       "delete": {
-        "tags": [
-          "drive"
-        ],
-        "summary": "Delete a file, or a folder with everything in it.",
         "operationId": "delete_entry",
         "parameters": [
           {
-            "name": "space",
             "in": "path",
+            "name": "space",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/Space"
             }
           },
           {
-            "name": "path",
-            "in": "query",
             "description": "Absolute path within the space, starting with `/` (`/` is the space root).",
+            "in": "query",
+            "name": "path",
             "required": true,
             "schema": {
               "type": "string"
@@ -445,20 +828,71 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "Delete a file, or a folder with everything in it.",
+        "tags": [
+          "drive"
+        ]
+      },
+      "get": {
+        "operationId": "get_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "description": "Absolute path within the space, starting with `/` (`/` is the space root).",
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Details of a file or folder.",
+        "tags": [
+          "drive"
         ]
       }
     },
     "/drive/{space}/folders": {
       "post": {
-        "tags": [
-          "drive"
-        ],
-        "summary": "Create a folder (its parent must exist).",
         "operationId": "create_folder",
         "parameters": [
           {
-            "name": "space",
             "in": "path",
+            "name": "space",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/Space"
@@ -499,20 +933,20 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "Create a folder (its parent must exist).",
+        "tags": [
+          "drive"
         ]
       }
     },
     "/drive/{space}/move": {
       "post": {
-        "tags": [
-          "drive"
-        ],
-        "summary": "Move or rename within a space.",
         "operationId": "move_entry",
         "parameters": [
           {
-            "name": "space",
             "in": "path",
+            "name": "space",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/Space"
@@ -562,15 +996,15 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "Move or rename within a space.",
+        "tags": [
+          "drive"
         ]
       }
     },
     "/me": {
       "get": {
-        "tags": [
-          "users"
-        ],
-        "summary": "The logged-in user.",
         "operationId": "me",
         "responses": {
           "200": {
@@ -596,15 +1030,15 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "The logged-in user.",
+        "tags": [
+          "users"
         ]
       }
     },
     "/me/password": {
       "put": {
-        "tags": [
-          "users"
-        ],
-        "summary": "Change your own password. Logs out your other devices.",
         "operationId": "change_password",
         "requestBody": {
           "content": {
@@ -619,49 +1053,49 @@
         "responses": {
           "204": {},
           "400": {
-            "description": "New password too weak",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
               }
-            }
+            },
+            "description": "New password too weak"
           },
           "403": {
-            "description": "Current password wrong",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
               }
-            }
+            },
+            "description": "Current password wrong"
           }
         },
         "security": [
           {
             "bearer": []
           }
+        ],
+        "summary": "Change your own password. Logs out your other devices.",
+        "tags": [
+          "users"
         ]
       }
     },
     "/me/sessions": {
       "get": {
-        "tags": [
-          "users"
-        ],
-        "summary": "Devices where you are logged in.",
         "operationId": "list_sessions",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/Session"
-                  }
+                  },
+                  "type": "array"
                 }
               }
             }
@@ -680,24 +1114,24 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "Devices where you are logged in.",
+        "tags": [
+          "users"
         ]
       }
     },
     "/me/sessions/{id}": {
       "delete": {
-        "tags": [
-          "users"
-        ],
-        "summary": "Log out one of your devices.",
         "operationId": "revoke_session",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -717,36 +1151,36 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "Log out one of your devices.",
+        "tags": [
+          "users"
         ]
       }
     },
     "/users": {
       "get": {
-        "tags": [
-          "users"
-        ],
-        "summary": "All users, by username. Admin only.",
         "operationId": "list_users",
         "parameters": [
           {
-            "name": "cursor",
-            "in": "query",
             "description": "Opaque cursor from a previous page's `nextCursor`; omit for the first page.",
+            "in": "query",
+            "name": "cursor",
             "required": false,
             "schema": {
               "type": "string"
             }
           },
           {
-            "name": "limit",
-            "in": "query",
             "description": "Maximum items to return (1–500, default 50).",
+            "in": "query",
+            "name": "limit",
             "required": false,
             "schema": {
-              "type": "integer",
               "format": "int32",
               "maximum": 500,
-              "minimum": 1
+              "minimum": 1,
+              "type": "integer"
             }
           }
         ],
@@ -774,13 +1208,13 @@
           {
             "bearer": []
           }
+        ],
+        "summary": "All users, by username. Admin only.",
+        "tags": [
+          "users"
         ]
       },
       "post": {
-        "tags": [
-          "users"
-        ],
-        "summary": "Create a user. Admin only.",
         "operationId": "create_user",
         "requestBody": {
           "content": {
@@ -821,7 +1255,44 @@
             }
           },
           "409": {
-            "description": "Username taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Username taken"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a user. Admin only.",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/users/{id}": {
+      "delete": {
+        "operationId": "delete_user",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
             "content": {
               "application/json": {
                 "schema": {
@@ -829,30 +1300,38 @@
                 }
               }
             }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Deleting yourself or the last admin"
           }
         },
         "security": [
           {
             "bearer": []
           }
-        ]
-      }
-    },
-    "/users/{id}": {
-      "get": {
+        ],
+        "summary": "Delete a user and all their sessions. Admin only; you can't delete yourself.",
         "tags": [
           "users"
-        ],
-        "summary": "A user. Admins can read anyone; others only themselves.",
+        ]
+      },
+      "get": {
         "operationId": "get_user",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -880,67 +1359,22 @@
           {
             "bearer": []
           }
-        ]
-      },
-      "delete": {
+        ],
+        "summary": "A user. Admins can read anyone; others only themselves.",
         "tags": [
           "users"
-        ],
-        "summary": "Delete a user and all their sessions. Admin only; you can't delete yourself.",
-        "operationId": "delete_user",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {},
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Deleting yourself or the last admin",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
         ]
       },
       "patch": {
-        "tags": [
-          "users"
-        ],
-        "summary": "Change a user's name, role, disabled flag or password. Admin only.\nDisabling or resetting the password logs the user out everywhere.",
         "operationId": "update_user",
         "parameters": [
           {
-            "name": "id",
             "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -974,457 +1408,31 @@
             }
           },
           "409": {
-            "description": "Would leave no active admin",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
               }
-            }
+            },
+            "description": "Would leave no active admin"
           }
         },
         "security": [
           {
             "bearer": []
           }
+        ],
+        "summary": "Change a user's name, role, disabled flag or password. Admin only.\nDisabling or resetting the password logs the user out everywhere.",
+        "tags": [
+          "users"
         ]
       }
     }
   },
-  "components": {
-    "schemas": {
-      "ApiError": {
-        "type": "object",
-        "description": "Body of every non-2xx response from the API.",
-        "required": [
-          "code",
-          "message"
-        ],
-        "properties": {
-          "code": {
-            "$ref": "#/components/schemas/ErrorCode"
-          },
-          "fields": {
-            "type": "object",
-            "description": "Per-field validation messages for `bad_request`, keyed by camelCase field name.",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "propertyNames": {
-              "type": "string"
-            }
-          },
-          "message": {
-            "type": "string",
-            "description": "Human-readable description, safe to show to users; not stable across versions."
-          },
-          "requestId": {
-            "type": "string",
-            "description": "Correlates the error with server logs."
-          }
-        }
-      },
-      "ChangePasswordRequest": {
-        "type": "object",
-        "required": [
-          "currentPassword",
-          "newPassword"
-        ],
-        "properties": {
-          "currentPassword": {
-            "type": "string"
-          },
-          "newPassword": {
-            "type": "string"
-          }
-        }
-      },
-      "CreateFolderRequest": {
-        "type": "object",
-        "required": [
-          "path"
-        ],
-        "properties": {
-          "path": {
-            "type": "string"
-          }
-        }
-      },
-      "CreateUserRequest": {
-        "type": "object",
-        "required": [
-          "username",
-          "password",
-          "role"
-        ],
-        "properties": {
-          "displayName": {
-            "type": "string",
-            "description": "Defaults to the username."
-          },
-          "password": {
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "username": {
-            "type": "string"
-          }
-        }
-      },
-      "Entry": {
-        "type": "object",
-        "description": "A file or folder.",
-        "required": [
-          "name",
-          "path",
-          "kind",
-          "size",
-          "modifiedAt"
-        ],
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/EntryKind"
-          },
-          "mimeType": {
-            "type": "string",
-            "description": "Guessed from the extension; files only."
-          },
-          "modifiedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "name": {
-            "type": "string"
-          },
-          "path": {
-            "type": "string",
-            "description": "Absolute path within the space, e.g. `/Photos/2026/beach.jpg`."
-          },
-          "size": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Bytes; 0 for folders.",
-            "minimum": 0
-          }
-        }
-      },
-      "EntryKind": {
-        "type": "string",
-        "enum": [
-          "file",
-          "folder"
-        ]
-      },
-      "ErrorCode": {
-        "type": "string",
-        "description": "Machine-readable error category. Clients branch on this, never on `message`.",
-        "enum": [
-          "bad_request",
-          "unauthorized",
-          "forbidden",
-          "not_found",
-          "conflict",
-          "payload_too_large",
-          "rate_limited",
-          "internal",
-          "unavailable"
-        ]
-      },
-      "LoginRequest": {
-        "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
-        "properties": {
-          "deviceName": {
-            "type": "string",
-            "description": "Shown in the user's session list, e.g. \"Ana's iPhone\"."
-          },
-          "password": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          }
-        }
-      },
-      "MoveRequest": {
-        "type": "object",
-        "required": [
-          "from",
-          "to"
-        ],
-        "properties": {
-          "from": {
-            "type": "string"
-          },
-          "overwrite": {
-            "type": "boolean",
-            "description": "Replace an existing file at `to` (never replaces folders)."
-          },
-          "to": {
-            "type": "string"
-          }
-        }
-      },
-      "Page_Entry": {
-        "type": "object",
-        "description": "A page of results using cursor pagination (stable under concurrent inserts,\nunlike offsets).",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "description": "A file or folder.",
-              "required": [
-                "name",
-                "path",
-                "kind",
-                "size",
-                "modifiedAt"
-              ],
-              "properties": {
-                "kind": {
-                  "$ref": "#/components/schemas/EntryKind"
-                },
-                "mimeType": {
-                  "type": "string",
-                  "description": "Guessed from the extension; files only."
-                },
-                "modifiedAt": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "path": {
-                  "type": "string",
-                  "description": "Absolute path within the space, e.g. `/Photos/2026/beach.jpg`."
-                },
-                "size": {
-                  "type": "integer",
-                  "format": "int64",
-                  "description": "Bytes; 0 for folders.",
-                  "minimum": 0
-                }
-              }
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "description": "Pass as `cursor` to fetch the next page; absent on the last page."
-          }
-        }
-      },
-      "Page_User": {
-        "type": "object",
-        "description": "A page of results using cursor pagination (stable under concurrent inserts,\nunlike offsets).",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "description": "A user account.",
-              "required": [
-                "id",
-                "username",
-                "displayName",
-                "role",
-                "disabled",
-                "createdAt"
-              ],
-              "properties": {
-                "createdAt": {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                "disabled": {
-                  "type": "boolean",
-                  "description": "Disabled users cannot log in or refresh tokens."
-                },
-                "displayName": {
-                  "type": "string"
-                },
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "role": {
-                  "$ref": "#/components/schemas/Role"
-                },
-                "username": {
-                  "type": "string",
-                  "description": "Unique login name (lowercase letters, digits, `.`, `_`, `-`)."
-                }
-              }
-            }
-          },
-          "nextCursor": {
-            "type": "string",
-            "description": "Pass as `cursor` to fetch the next page; absent on the last page."
-          }
-        }
-      },
-      "RefreshRequest": {
-        "type": "object",
-        "required": [
-          "refreshToken"
-        ],
-        "properties": {
-          "refreshToken": {
-            "type": "string"
-          }
-        }
-      },
-      "Role": {
-        "type": "string",
-        "description": "What a user is allowed to do on the server.",
-        "enum": [
-          "admin",
-          "member",
-          "child"
-        ]
-      },
-      "Session": {
-        "type": "object",
-        "description": "A logged-in device.",
-        "required": [
-          "id",
-          "deviceName",
-          "createdAt",
-          "lastUsedAt",
-          "current"
-        ],
-        "properties": {
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "current": {
-            "type": "boolean",
-            "description": "True for the session making this request."
-          },
-          "deviceName": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "lastUsedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "TokenResponse": {
-        "type": "object",
-        "description": "Issued on login and refresh.",
-        "required": [
-          "accessToken",
-          "tokenType",
-          "expiresIn",
-          "refreshToken",
-          "user"
-        ],
-        "properties": {
-          "accessToken": {
-            "type": "string",
-            "description": "Send as `Authorization: Bearer <accessToken>`."
-          },
-          "expiresIn": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Seconds until the access token expires.",
-            "minimum": 0
-          },
-          "refreshToken": {
-            "type": "string",
-            "description": "Single-use: exchange at `/auth/refresh` for a new pair. Reusing an old\nrefresh token revokes the whole session."
-          },
-          "tokenType": {
-            "type": "string",
-            "description": "Always `Bearer`."
-          },
-          "user": {
-            "$ref": "#/components/schemas/User"
-          }
-        }
-      },
-      "UpdateUserRequest": {
-        "type": "object",
-        "description": "Fields to change; omitted fields stay as they are.",
-        "properties": {
-          "disabled": {
-            "type": "boolean"
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string",
-            "description": "Admin password reset; revokes all of the user's sessions."
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          }
-        }
-      },
-      "User": {
-        "type": "object",
-        "description": "A user account.",
-        "required": [
-          "id",
-          "username",
-          "displayName",
-          "role",
-          "disabled",
-          "createdAt"
-        ],
-        "properties": {
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "disabled": {
-            "type": "boolean",
-            "description": "Disabled users cannot log in or refresh tokens."
-          },
-          "displayName": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "username": {
-            "type": "string",
-            "description": "Unique login name (lowercase letters, digits, `.`, `_`, `-`)."
-          }
-        }
-      }
-    },
-    "securitySchemes": {
-      "bearer": {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "JWT",
-        "description": "Short-lived access token issued by the identity service."
-      }
+  "servers": [
+    {
+      "url": "/api/v1"
     }
-  }
+  ]
 }
