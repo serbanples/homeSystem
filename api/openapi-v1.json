@@ -1,0 +1,76 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "homeSystem API",
+    "description": "Public API of a homeSystem home server, used by first-party clients and third-party apps.",
+    "license": {
+      "name": "AGPL-3.0-or-later",
+      "identifier": "AGPL-3.0-or-later"
+    },
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {},
+  "components": {
+    "schemas": {
+      "ApiError": {
+        "type": "object",
+        "description": "Body of every non-2xx response from the API.",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "fields": {
+            "type": "object",
+            "description": "Per-field validation messages for `bad_request`, keyed by camelCase field name.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "message": {
+            "type": "string",
+            "description": "Human-readable description, safe to show to users; not stable across versions."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Correlates the error with server logs."
+          }
+        }
+      },
+      "ErrorCode": {
+        "type": "string",
+        "description": "Machine-readable error category. Clients branch on this, never on `message`.",
+        "enum": [
+          "bad_request",
+          "unauthorized",
+          "forbidden",
+          "not_found",
+          "conflict",
+          "payload_too_large",
+          "rate_limited",
+          "internal",
+          "unavailable"
+        ]
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Short-lived access token issued by the identity service."
+      }
+    }
+  }
+}

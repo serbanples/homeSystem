@@ -27,6 +27,8 @@ step "rust: clippy"
 cargo clippy --workspace --all-targets --locked -- -D warnings
 step "rust: test"
 cargo test --workspace --locked
+step "api: OpenAPI spec up to date"
+cargo xtask openapi --check
 
 step "clients: pnpm install/typecheck/lint/test"
 pnpm_version=$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' package.json)

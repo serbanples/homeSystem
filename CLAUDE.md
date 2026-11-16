@@ -29,6 +29,8 @@ cargo clippy --workspace --all-targets -- -D warnings   # warnings are errors in
 cargo fmt --all
 cargo test --workspace
 cargo test -p hs-core config::tests::layers_defaults_file_and_env   # single test
+cargo xtask openapi            # regenerate api/openapi-v1.json after changing API types/handlers
+cargo xtask openapi --check    # fails if the committed spec is stale (run by check.sh)
 ```
 
 Nix (not installed on every dev machine; check.sh falls back to Docker):
@@ -45,4 +47,5 @@ Clients (pnpm workspace: `clients/web`, `clients/mobile`, `clients/packages/*`):
 
 - Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml` and reference them with `foo.workspace = true` in crates; crates opt into shared lints with `[lints] workspace = true` (`unsafe_code` is forbidden by default).
 - Every service loads config via `hs_core::load_config::<T>("<service>")`: `T::default()` → `$HS_CONFIG_DIR/<service>.toml` (default `/etc/homesystem`) → env `HS_<SERVICE>__<KEY>` with `__` for nesting. The NixOS module will render the TOML files; env vars are for dev overrides.
+- The public API contract lives in `hs-api-types` (`v1` module): all wire types derive `utoipa::ToSchema`, use camelCase JSON, and omit absent optionals (`skip_serializing_if` + `#[schema(nullable = false)]`) instead of sending `null`. Errors are always `ApiError { code: ErrorCode, message, requestId?, fields? }`; list endpoints take `PageQuery` and return `Page<T>` (cursor pagination). Each service exposes its own `utoipa` document, merged in `crates/xtask` (`v1_spec`) into the committed `api/openapi-v1.json`, which the TS client is generated from.
 - Every service calls `hs_core::telemetry::init("<service>")` first; `RUST_LOG` filters, `HS_LOG_FORMAT=json` for structured logs.
