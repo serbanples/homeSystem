@@ -74,7 +74,7 @@
             pkgs.ffmpeg
             pkgs.nats-server
             pkgs.natscli
-          ] ++ lib.optionals pkgs.stdenv.isLinux [
+          ] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
             pkgs.podman
           ];
 
