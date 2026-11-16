@@ -1,0 +1,48 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+homeSystem is a self-hosted home server product: a NixOS-based OS image with a branded boot/setup flow, Rust services (gateway, identity, drive, media, app manager, cloud agent), a cloud relay + status service for remote access, and web / React Native (phone + TV) clients. Third-party apps plug in as OCI containers described by a manifest and talk to the same versioned `/api/v1` as first-party clients.
+
+The full design (components, remote-connectivity path ladder LAN → direct → hole-punch → relay, plugin model, milestones) is in `docs/architecture.md`. Read it before starting a new feature.
+
+## Workflow
+
+- Work is tracked as GitHub milestones and issues (one issue per feature). Implement **one issue at a time**, explain the feature before building it, and reference the issue number in commits/PRs.
+- Milestones are sequential; later ones assume earlier ones exist (e.g. clients rely on the OpenAPI-generated TS client from the core-backend milestone).
+
+## Commands
+
+There is no hosted CI. Before committing, run all checks locally:
+```sh
+scripts/check.sh            # rust fmt/clippy/test, pnpm install/typecheck/lint/test, nix flake check
+scripts/check.sh --no-nix   # skip the slow nix step
+```
+Nix runs natively if installed, otherwise inside a `nixos/nix` Docker container. Nix only sees git-tracked files, so `git add` new files first.
+
+Rust (workspace at repo root, toolchain pinned in `rust-toolchain.toml`):
+```sh
+cargo build --workspace
+cargo clippy --workspace --all-targets -- -D warnings   # warnings are errors in check.sh
+cargo fmt --all
+cargo test --workspace
+cargo test -p hs-core config::tests::layers_defaults_file_and_env   # single test
+```
+
+Nix (not installed on every dev machine; check.sh falls back to Docker):
+```sh
+nix develop          # dev shell: Rust toolchain, node 22, pnpm, ffmpeg, nats-server, sqlx-cli (+podman on Linux)
+nix build            # builds all workspace binaries (also runs cargo tests)
+nix flake check      # package build (runs cargo tests) + rustfmt check
+```
+`flake.lock` is generated on the first `nix` invocation and should be committed.
+
+Clients (pnpm workspace: `clients/web`, `clients/mobile`, `clients/packages/*`): `pnpm install`, then `pnpm build|lint|test|typecheck` at the root runs across all packages.
+
+## Conventions
+
+- Add dependencies to `[workspace.dependencies]` in the root `Cargo.toml` and reference them with `foo.workspace = true` in crates; crates opt into shared lints with `[lints] workspace = true` (`unsafe_code` is forbidden by default).
+- Every service loads config via `hs_core::load_config::<T>("<service>")`: `T::default()` → `$HS_CONFIG_DIR/<service>.toml` (default `/etc/homesystem`) → env `HS_<SERVICE>__<KEY>` with `__` for nesting. The NixOS module will render the TOML files; env vars are for dev overrides.
+- Every service calls `hs_core::telemetry::init("<service>")` first; `RUST_LOG` filters, `HS_LOG_FORMAT=json` for structured logs.

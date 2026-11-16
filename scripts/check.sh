@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Run every project check locally (there is no hosted CI).
+#
+#   scripts/check.sh            # rust + clients + nix
+#   scripts/check.sh --no-nix   # skip the (slow) nix flake check
+#
+# Nix runs natively if installed, otherwise in a `nixos/nix` Docker container
+# (store cached in the `hs-nix-store` volume). Nix only sees git-tracked files,
+# so `git add` new files before running.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+run_nix=1
+for arg in "$@"; do
+  case "$arg" in
+    --no-nix) run_nix=0 ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $arg" >&2; exit 2 ;;
+  esac
+done
+
+step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+
+step "rust: fmt"
+cargo fmt --all -- --check
+step "rust: clippy"
+cargo clippy --workspace --all-targets --locked -- -D warnings
+step "rust: test"
+cargo test --workspace --locked
+
+step "clients: pnpm install/typecheck/lint/test"
+pnpm_version=$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' package.json)
+if command -v pnpm >/dev/null && [ "$(pnpm --version)" = "$pnpm_version" ]; then
+  pnpm() { command pnpm "$@"; }
+else
+  pnpm() { npx -y "pnpm@$pnpm_version" "$@"; }
+fi
+pnpm install --frozen-lockfile
+pnpm typecheck
+pnpm lint
+pnpm test
+
+if [ "$run_nix" = 1 ]; then
+  step "nix: flake check"
+  if command -v nix >/dev/null; then
+    nix flake check -L
+  elif command -v docker >/dev/null; then
+    docker run --rm -v "$PWD":/src -v hs-nix-store:/nix -w /src nixos/nix sh -c \
+      'git config --global --add safe.directory /src &&
+       nix --extra-experimental-features "nix-command flakes" --option sandbox false flake check -L'
+  else
+    echo "skipped: neither nix nor docker available" >&2
+  fi
+fi
+
+step "all checks passed"

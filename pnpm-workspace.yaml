@@ -1,0 +1,4 @@
+packages:
+  - "clients/web"
+  - "clients/mobile"
+  - "clients/packages/*"
