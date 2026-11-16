@@ -69,27 +69,3 @@ impl ApiError {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn serializes_compactly_in_camel_case() {
-        let mut err = ApiError::new(ErrorCode::NotFound, "no such file");
-        assert_eq!(
-            serde_json::to_value(&err).unwrap(),
-            json!({ "code": "not_found", "message": "no such file" })
-        );
-
-        err.request_id = Some("req-1".into());
-        assert_eq!(serde_json::to_value(&err).unwrap()["requestId"], "req-1");
-    }
-
-    #[test]
-    fn status_mapping() {
-        assert_eq!(ErrorCode::RateLimited.http_status(), 429);
-        assert_eq!(ErrorCode::Unauthorized.http_status(), 401);
-    }
-}

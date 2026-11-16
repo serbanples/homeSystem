@@ -60,18 +60,3 @@ impl Modify for BearerAuth {
 pub fn openapi() -> OpenApiDoc {
     BaseDoc::openapi()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn base_doc_has_security_scheme_and_shared_schemas() {
-        let doc = openapi();
-        let components = doc.components.expect("components present");
-        assert!(components.security_schemes.contains_key(BEARER_SCHEME));
-        assert!(components.schemas.contains_key("ApiError"));
-        assert!(components.schemas.contains_key("ErrorCode"));
-        assert_eq!(doc.servers.expect("servers")[0].url, BASE_PATH);
-    }
-}

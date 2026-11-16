@@ -21,6 +21,21 @@ done
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
+step "layout: tests live outside src/"
+# Rule: tests never sit next to source code. Rust tests go in <crate>/tests/,
+# client tests in <package>/tests/ (no inline #[cfg(test)], no *.test.ts in src/).
+misplaced=$(
+  { grep -rlE '#\[cfg\(test\)\]|#\[test\]' --include='*.rs' crates/*/src 2>/dev/null || true
+    find clients -path '*/node_modules' -prune -o -path '*/src/*' -type f \
+      \( -name '*.test.*' -o -name '*.spec.*' -o -path '*/__tests__/*' \) -print 2>/dev/null || true
+  } | sort -u
+)
+if [ -n "$misplaced" ]; then
+  echo "tests found inside src/ (move them to the package's tests/ directory):" >&2
+  echo "$misplaced" >&2
+  exit 1
+fi
+
 step "rust: fmt"
 cargo fmt --all -- --check
 step "rust: clippy"
