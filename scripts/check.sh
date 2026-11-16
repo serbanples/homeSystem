@@ -53,6 +53,17 @@ else
   pnpm() { npx -y "pnpm@$pnpm_version" "$@"; }
 fi
 pnpm install --frozen-lockfile
+
+step "clients: TS API client matches the spec"
+schema=clients/packages/api-client/src/schema.d.ts
+fresh=$(mktemp "${TMPDIR:-/tmp}/schema.XXXXXX")
+(cd clients/packages/api-client && pnpm exec openapi-typescript ../../../api/openapi-v1.json -o "$fresh" >/dev/null 2>&1)
+if ! cmp -s "$fresh" "$schema"; then
+  rm -f "$fresh"
+  echo "$schema is stale; run: pnpm --filter @homesystem/api-client generate" >&2
+  exit 1
+fi
+rm -f "$fresh"
 pnpm typecheck
 pnpm lint
 pnpm test
