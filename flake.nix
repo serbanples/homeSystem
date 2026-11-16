@@ -44,6 +44,9 @@
           cargoLock.lockFile = ./Cargo.lock;
           cargoBuildFlags = [ "--workspace" ];
           cargoTestFlags = [ "--workspace" ];
+          # sqlx's proc-macro crate (used by `sqlx::migrate!`) links system SQLite.
+          nativeBuildInputs = [ pkgs.pkg-config ];
+          buildInputs = [ pkgs.sqlite ];
         };
       in
       {
@@ -69,6 +72,7 @@
             pkgs.cargo-nextest
             pkgs.sqlx-cli
             pkgs.pkg-config
+            pkgs.sqlite
             pkgs.nodejs_22
             pkgs.pnpm
             pkgs.ffmpeg

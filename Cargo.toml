@@ -5,7 +5,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.94"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/serbanples/homeSystem"
 
@@ -19,7 +19,19 @@ figment = { version = "0.10", features = ["toml", "env"] }
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-utoipa = "6"
+utoipa = { version = "6", features = ["uuid", "time"] }
+tempfile = "3"
+axum = { version = "0.8", features = ["macros"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = ["request-id", "trace", "catch-panic", "util"] }
+http-body-util = "0.1"
+jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
+ed25519-dalek = "3"
+rand = "0.10"
+base64 = "0.23"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros", "uuid", "time"] }
+uuid = { version = "1", features = ["v7", "serde"] }
+time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
 
 hs-core = { path = "crates/hs-core" }
 hs-api-types = { path = "crates/hs-api-types" }

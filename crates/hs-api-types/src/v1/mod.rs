@@ -1,9 +1,11 @@
 //! Version 1 of the public API, served under [`BASE_PATH`].
 
 mod error;
+mod identity;
 mod page;
 
 pub use error::{ApiError, ErrorCode};
+pub use identity::Role;
 pub use page::{Page, PageQuery, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT};
 
 use utoipa::{
@@ -31,7 +33,7 @@ pub const BEARER_SCHEME: &str = "bearer";
         version = "1.0.0",
     ),
     servers((url = "/api/v1")),
-    components(schemas(ApiError, ErrorCode)),
+    components(schemas(ApiError, ErrorCode, Role)),
     modifiers(&BearerAuth),
 )]
 struct BaseDoc;

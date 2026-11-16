@@ -1,3 +1,6 @@
+// `figment::Jail::expect_with` closures must return figment's (large) error type.
+#![allow(clippy::result_large_err)]
+
 use hs_core::load_config;
 use serde::{Deserialize, Serialize};
 
