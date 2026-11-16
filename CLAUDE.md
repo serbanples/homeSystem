@@ -15,20 +15,27 @@ The full design (components, remote-connectivity path ladder LAN → direct → 
 
 ## Commands
 
+There is no hosted CI. Before committing, run all checks locally:
+```sh
+scripts/check.sh            # rust fmt/clippy/test, pnpm install/typecheck/lint/test, nix flake check
+scripts/check.sh --no-nix   # skip the slow nix step
+```
+Nix runs natively if installed, otherwise inside a `nixos/nix` Docker container. Nix only sees git-tracked files, so `git add` new files first.
+
 Rust (workspace at repo root, toolchain pinned in `rust-toolchain.toml`):
 ```sh
 cargo build --workspace
-cargo clippy --workspace --all-targets -- -D warnings   # CI treats warnings as errors
+cargo clippy --workspace --all-targets -- -D warnings   # warnings are errors in check.sh
 cargo fmt --all
 cargo test --workspace
 cargo test -p hs-core config::tests::layers_defaults_file_and_env   # single test
 ```
 
-Nix (Linux/CI; not installed on every dev machine):
+Nix (not installed on every dev machine; check.sh falls back to Docker):
 ```sh
 nix develop          # dev shell: Rust toolchain, node 22, pnpm, ffmpeg, nats-server, sqlx-cli (+podman on Linux)
 nix build            # builds all workspace binaries (also runs cargo tests)
-nix flake check      # what CI runs: package build + rustfmt check
+nix flake check      # package build (runs cargo tests) + rustfmt check
 ```
 `flake.lock` is generated on the first `nix` invocation and should be committed.
 

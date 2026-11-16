@@ -116,7 +116,7 @@ The cloud handles **signaling** for every connection, but carries **traffic** on
 - **mobile** (React Native, `react-native-tvos`): phones get drive with camera-roll backup, movies and music (background audio); TV targets get a focus-navigation 10-foot UI for movies and music and code-based pairing.
 
 ## 4. Build order (milestones)
-1. **Scaffolding**: `flake.nix` dev shell (Rust, Node/pnpm, ffmpeg, podman, NATS), Cargo and pnpm workspaces, CI (fmt, clippy, tests, `nix flake check`), and an update to `CLAUDE.md` with the real commands.
+1. **Scaffolding**: `flake.nix` dev shell (Rust, Node/pnpm, ffmpeg, podman, NATS), Cargo and pnpm workspaces, local check script `scripts/check.sh` (fmt, clippy, tests, pnpm, `nix flake check`; no hosted CI), and an update to `CLAUDE.md` with the real commands.
 2. **Core backend on dev machine**: hs-core, hs-api-types, hs-gateway, hs-identity, hs-drive, OpenAPI → generated TS client, and a minimal web app (login, browse, upload).
 3. **OS image**: NixOS module, qcow2 VM, installer ISO, Plymouth theme, kiosk, hs-setup wizard, btrfs disk setup.
 4. **Media**: hs-media scan, metadata, direct play + HLS, web movie and music players.
@@ -127,8 +127,10 @@ The cloud handles **signaling** for every connection, but carries **traffic** on
 8. **Hardening**: backups (btrfs snapshots plus optional off-site), update/rollback flow, metrics dashboard, security review.
 
 ## 5. Verification
+There is no hosted CI: everything below runs locally via `scripts/check.sh` (heavy VM tests may get their own flag).
+
 - **Unit and integration**: `cargo test --workspace` (services tested with in-memory SQLite and a temp storage dir). `pnpm -r test` for clients.
-- **API contract**: CI regenerates OpenAPI and fails if the TS client is out of date.
+- **API contract**: `scripts/check.sh` regenerates OpenAPI and fails if the TS client is out of date.
 - **End-to-end OS tests**: `nix flake check` runs `nixosTest` VMs that boot the image, run setup via HTTP, upload a file over tus, stream an HLS movie segment, and install hello-app and call its route.
 - **Remote path**: a multi-VM `nixosTest` (home server + cloud relay/api + client node) checks the claim flow, tunnel, access via the relay hostname with end-to-end TLS, and that the status flips to offline when the server node is stopped.
 - **Path selection**: `nixosTest` with simulated NATs (iptables MASQUERADE for cone NAT vs. randomized ports for symmetric NAT) between client and server nodes. Assert that hs-connect chooses direct/punched/relay as expected and keeps streaming when a path is dropped.
