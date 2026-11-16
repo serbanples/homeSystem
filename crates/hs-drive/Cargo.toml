@@ -1,0 +1,32 @@
+[package]
+name = "hs-drive"
+description = "homeSystem drive service: personal and shared file storage."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+hs-api-types.workspace = true
+hs-core.workspace = true
+
+anyhow.workspace = true
+axum.workspace = true
+http-body-util.workspace = true
+mime_guess.workspace = true
+serde.workspace = true
+time.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

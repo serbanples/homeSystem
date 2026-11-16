@@ -23,7 +23,7 @@ utoipa = { version = "6", features = ["uuid", "time"] }
 tempfile = "3"
 axum = { version = "0.8", features = ["macros"] }
 tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.7", features = ["request-id", "trace", "catch-panic", "util"] }
+tower-http = { version = "0.7", features = ["request-id", "trace", "catch-panic", "util", "fs"] }
 http-body-util = "0.1"
 jsonwebtoken = { version = "12", default-features = false, features = ["rust_crypto"] }
 ed25519-dalek = "3"
@@ -37,10 +37,12 @@ argon2 = "0.6"
 sha2 = "0.11"
 subtle = "2"
 clap = { version = "4", features = ["derive", "env"] }
+mime_guess = "2"
 
 hs-core = { path = "crates/hs-core" }
 hs-api-types = { path = "crates/hs-api-types" }
 hs-identity = { path = "crates/hs-identity" }
+hs-drive = { path = "crates/hs-drive" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

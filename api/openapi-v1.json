@@ -131,6 +131,440 @@
         }
       }
     },
+    "/drive/{space}/content": {
+      "get": {
+        "tags": [
+          "drive"
+        ],
+        "summary": "Download a file. Supports `Range` (seeking, resuming) and conditional requests.",
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "space",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Absolute path within the space, starting with `/` (`/` is the space root).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "File bytes",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "206": {
+            "description": "Requested byte range"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "drive"
+        ],
+        "summary": "Upload a file as the raw request body (best for small files; large files use\nresumable uploads). Returns 201 when created, 200 when replaced.",
+        "operationId": "upload",
+        "parameters": [
+          {
+            "name": "space",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Destination file path; the parent folder must exist.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "overwrite",
+            "in": "query",
+            "description": "Replace an existing file instead of failing with `conflict`.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Replaced an existing file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/drive/{space}/entries": {
+      "get": {
+        "tags": [
+          "drive"
+        ],
+        "summary": "List a folder: folders first, then files, by name.",
+        "operationId": "list_entries",
+        "parameters": [
+          {
+            "name": "space",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Folder to list (`/` for the root).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque cursor from a previous page's `nextCursor`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum entries (1–500, default 50).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Entry"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/drive/{space}/entry": {
+      "get": {
+        "tags": [
+          "drive"
+        ],
+        "summary": "Details of a file or folder.",
+        "operationId": "get_entry",
+        "parameters": [
+          {
+            "name": "space",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Absolute path within the space, starting with `/` (`/` is the space root).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "drive"
+        ],
+        "summary": "Delete a file, or a folder with everything in it.",
+        "operationId": "delete_entry",
+        "parameters": [
+          {
+            "name": "space",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Absolute path within the space, starting with `/` (`/` is the space root).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/drive/{space}/folders": {
+      "post": {
+        "tags": [
+          "drive"
+        ],
+        "summary": "Create a folder (its parent must exist).",
+        "operationId": "create_folder",
+        "parameters": [
+          {
+            "name": "space",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFolderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/drive/{space}/move": {
+      "post": {
+        "tags": [
+          "drive"
+        ],
+        "summary": "Move or rename within a space.",
+        "operationId": "move_entry",
+        "parameters": [
+          {
+            "name": "space",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/me": {
       "get": {
         "tags": [
@@ -606,6 +1040,17 @@
           }
         }
       },
+      "CreateFolderRequest": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
       "CreateUserRequest": {
         "type": "object",
         "required": [
@@ -628,6 +1073,50 @@
             "type": "string"
           }
         }
+      },
+      "Entry": {
+        "type": "object",
+        "description": "A file or folder.",
+        "required": [
+          "name",
+          "path",
+          "kind",
+          "size",
+          "modifiedAt"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "Guessed from the extension; files only."
+          },
+          "modifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Absolute path within the space, e.g. `/Photos/2026/beach.jpg`."
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes; 0 for folders.",
+            "minimum": 0
+          }
+        }
+      },
+      "EntryKind": {
+        "type": "string",
+        "enum": [
+          "file",
+          "folder"
+        ]
       },
       "ErrorCode": {
         "type": "string",
@@ -660,6 +1149,78 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "MoveRequest": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "overwrite": {
+            "type": "boolean",
+            "description": "Replace an existing file at `to` (never replaces folders)."
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "Page_Entry": {
+        "type": "object",
+        "description": "A page of results using cursor pagination (stable under concurrent inserts,\nunlike offsets).",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A file or folder.",
+              "required": [
+                "name",
+                "path",
+                "kind",
+                "size",
+                "modifiedAt"
+              ],
+              "properties": {
+                "kind": {
+                  "$ref": "#/components/schemas/EntryKind"
+                },
+                "mimeType": {
+                  "type": "string",
+                  "description": "Guessed from the extension; files only."
+                },
+                "modifiedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Absolute path within the space, e.g. `/Photos/2026/beach.jpg`."
+                },
+                "size": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Bytes; 0 for folders.",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Pass as `cursor` to fetch the next page; absent on the last page."
           }
         }
       },

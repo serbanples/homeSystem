@@ -46,6 +46,7 @@ fn repo_root() -> PathBuf {
 fn v1_spec() -> utoipa::openapi::OpenApi {
     let mut doc = hs_api_types::v1::openapi();
     doc.merge(hs_identity::openapi());
+    doc.merge(hs_drive::openapi());
     doc
 }
 

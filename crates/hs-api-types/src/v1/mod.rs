@@ -1,9 +1,13 @@
 //! Version 1 of the public API, served under [`BASE_PATH`].
 
+mod drive;
 mod error;
 mod identity;
 mod page;
 
+pub use drive::{
+    CreateFolderRequest, Entry, EntryKind, ListQuery, MoveRequest, PathQuery, Space, UploadQuery,
+};
 pub use error::{ApiError, ErrorCode};
 pub use identity::{
     ChangePasswordRequest, CreateUserRequest, LoginRequest, RefreshRequest, Role, Session,
