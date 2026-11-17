@@ -480,3 +480,47 @@ main {
   max-height: 60vh;
   border-radius: var(--radius);
 }
+
+/* --- pairing and devices --- */
+.pair {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.pair p {
+  margin: 0;
+}
+.pair-code {
+  font: 600 32px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  margin: 8px 0 !important;
+}
+.qr {
+  border-radius: 8px;
+  margin: 8px 0;
+}
+.code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.narrow {
+  max-width: 520px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}

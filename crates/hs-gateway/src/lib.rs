@@ -28,7 +28,7 @@ use tower::ServiceExt;
 use tower_http::services::{ServeDir, ServeFile};
 
 pub use config::Config;
-use config::{Route, LOGIN_PATH};
+use config::{Route, LOGIN_RATE_PATHS};
 use proxy::ClientInfo;
 use ratelimit::RateLimiter;
 
@@ -107,7 +107,7 @@ async fn handle(State(gw): State<AppState>, req: Request) -> Response {
         return serve_web(&gw, req).await;
     };
 
-    let limited = if path == LOGIN_PATH {
+    let limited = if LOGIN_RATE_PATHS.contains(&path.as_str()) {
         gw.login_limiter.check(ip)
     } else {
         gw.limiter.check(ip)

@@ -12,8 +12,9 @@ pub use drive::{
 };
 pub use error::{ApiError, ErrorCode};
 pub use identity::{
-    ChangePasswordRequest, CreateUserRequest, LoginRequest, RefreshRequest, Role, Session,
-    TokenResponse, UpdateUserRequest, User,
+    ChangePasswordRequest, CreateUserRequest, LoginRequest, PairDecisionRequest, PairPollRequest,
+    PairPollResponse, PairStartRequest, PairStartResponse, PairStatus, PairingRequest,
+    RefreshRequest, Role, Session, SignInMethod, TokenResponse, UpdateUserRequest, User,
 };
 pub use page::{Page, PageQuery, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT};
 

@@ -44,7 +44,7 @@ pub struct RateLimitConfig {
     /// Sustained requests per second per client IP.
     pub requests_per_sec: f64,
     pub burst: f64,
-    /// Login attempts per minute per client IP.
+    /// Login attempts (and pairing starts) per minute per client IP.
     pub logins_per_min: f64,
     pub login_burst: f64,
 }
@@ -61,6 +61,11 @@ impl Default for RateLimitConfig {
 }
 
 pub const LOGIN_PATH: &str = "/api/v1/auth/login";
+pub const PAIR_START_PATH: &str = "/api/v1/auth/pair/start";
+pub const PAIR_POLL_PATH: &str = "/api/v1/auth/pair/poll";
+/// Unauthenticated paths that create credentials or sessions: limited by the
+/// stricter login rate.
+pub const LOGIN_RATE_PATHS: [&str; 2] = [LOGIN_PATH, PAIR_START_PATH];
 /// Public share-link endpoints served by the drive.
 pub const SHARE_LINK_PREFIX: &str = "/api/v1/drive/public/";
 
@@ -80,7 +85,12 @@ impl Default for Config {
                 route("/api/v1/users", &identity),
                 route("/api/v1/drive", &drive),
             ],
-            public_paths: vec![LOGIN_PATH.into(), "/api/v1/auth/refresh".into()],
+            public_paths: vec![
+                LOGIN_PATH.into(),
+                "/api/v1/auth/refresh".into(),
+                PAIR_START_PATH.into(),
+                PAIR_POLL_PATH.into(),
+            ],
             public_prefixes: vec![SHARE_LINK_PREFIX.into()],
             rate_limit: RateLimitConfig::default(),
         }

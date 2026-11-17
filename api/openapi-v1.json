@@ -425,6 +425,127 @@
         ],
         "type": "object"
       },
+      "PairDecisionRequest": {
+        "description": "Approve or deny a pairing request by its code.",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "PairPollRequest": {
+        "properties": {
+          "pairingId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pairingId"
+        ],
+        "type": "object"
+      },
+      "PairPollResponse": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/PairStatus"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenResponse"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "PairStartRequest": {
+        "description": "A device (TV, phone) asks to be signed in without typing a password.",
+        "properties": {
+          "deviceName": {
+            "description": "Shown to the approving user and in their device list, e.g. \"Living room TV\".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deviceName"
+        ],
+        "type": "object"
+      },
+      "PairStartResponse": {
+        "description": "What the device shows and keeps while it waits for approval.",
+        "properties": {
+          "code": {
+            "description": "Show this to the user (also as a QR code linking to `verificationPath?code=`).\nFormat `XXXX-XXXX`; case and the dash don't matter when entered.",
+            "type": "string"
+          },
+          "expiresIn": {
+            "description": "Seconds until the code expires.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "interval": {
+            "description": "Poll at most this often (seconds).",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pairingId": {
+            "description": "Secret: keep it on the device and poll with it. Never show it.",
+            "type": "string"
+          },
+          "verificationPath": {
+            "description": "Where the user approves, on the same server: `/pair`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "verificationPath",
+          "pairingId",
+          "expiresIn",
+          "interval"
+        ],
+        "type": "object"
+      },
+      "PairStatus": {
+        "enum": [
+          "pending",
+          "approved",
+          "denied"
+        ],
+        "type": "string"
+      },
+      "PairingRequest": {
+        "description": "A pending pairing request, as shown to the user who's about to approve it.",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "deviceName",
+          "createdAt",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
       "RefreshRequest": {
         "properties": {
           "refreshToken": {
@@ -476,6 +597,9 @@
           "lastUsedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "signInMethod": {
+            "$ref": "#/components/schemas/SignInMethod"
           }
         },
         "required": [
@@ -483,7 +607,8 @@
           "deviceName",
           "createdAt",
           "lastUsedAt",
-          "current"
+          "current",
+          "signInMethod"
         ],
         "type": "object"
       },
@@ -562,6 +687,14 @@
           "size"
         ],
         "type": "object"
+      },
+      "SignInMethod": {
+        "description": "How a session was signed in.",
+        "enum": [
+          "password",
+          "pairing"
+        ],
+        "type": "string"
       },
       "Space": {
         "description": "Which storage area a path refers to.",
@@ -806,6 +939,203 @@
         "summary": "Log out this device (revokes its session; the access token expires on its own).",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/auth/pair/approve": {
+      "post": {
+        "operationId": "approve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign the device in as yourself.",
+        "tags": [
+          "pairing"
+        ]
+      }
+    },
+    "/auth/pair/deny": {
+      "post": {
+        "operationId": "deny",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Refuse the request; the device is told so.",
+        "tags": [
+          "pairing"
+        ]
+      }
+    },
+    "/auth/pair/poll": {
+      "post": {
+        "operationId": "poll",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairPollRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairPollResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unknown or expired; start over"
+          }
+        },
+        "summary": "Check whether the request was answered. No account needed (the\n`pairingId` is the device's proof).",
+        "tags": [
+          "pairing"
+        ]
+      }
+    },
+    "/auth/pair/start": {
+      "post": {
+        "operationId": "start",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairStartResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too many pending requests"
+          }
+        },
+        "summary": "Start pairing this device. No account needed.",
+        "tags": [
+          "pairing"
+        ]
+      }
+    },
+    "/auth/pair/{code}": {
+      "get": {
+        "operationId": "show",
+        "parameters": [
+          {
+            "description": "As shown on the device",
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PairingRequest"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Look up a pending request before approving it (shows the device name).",
+        "tags": [
+          "pairing"
         ]
       }
     },

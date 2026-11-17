@@ -38,6 +38,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/pair/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign the device in as yourself. */
+        post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/pair/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refuse the request; the device is told so. */
+        post: operations["deny"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/pair/poll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check whether the request was answered. No account needed (the
+         *     `pairingId` is the device's proof).
+         */
+        post: operations["poll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/pair/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start pairing this device. No account needed. */
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/pair/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Look up a pending request before approving it (shows the device name). */
+        get: operations["show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/refresh": {
         parameters: {
             query?: never;
@@ -666,6 +754,55 @@ export interface components {
             /** @description Pass as `cursor` to fetch the next page; absent on the last page. */
             nextCursor?: string;
         };
+        /** @description Approve or deny a pairing request by its code. */
+        PairDecisionRequest: {
+            code: string;
+        };
+        PairPollRequest: {
+            pairingId: string;
+        };
+        PairPollResponse: {
+            status: components["schemas"]["PairStatus"];
+            tokens?: components["schemas"]["TokenResponse"];
+        };
+        /** @description A device (TV, phone) asks to be signed in without typing a password. */
+        PairStartRequest: {
+            /** @description Shown to the approving user and in their device list, e.g. "Living room TV". */
+            deviceName: string;
+        };
+        /** @description What the device shows and keeps while it waits for approval. */
+        PairStartResponse: {
+            /**
+             * @description Show this to the user (also as a QR code linking to `verificationPath?code=`).
+             *     Format `XXXX-XXXX`; case and the dash don't matter when entered.
+             */
+            code: string;
+            /**
+             * Format: int64
+             * @description Seconds until the code expires.
+             */
+            expiresIn: number;
+            /**
+             * Format: int64
+             * @description Poll at most this often (seconds).
+             */
+            interval: number;
+            /** @description Secret: keep it on the device and poll with it. Never show it. */
+            pairingId: string;
+            /** @description Where the user approves, on the same server: `/pair`. */
+            verificationPath: string;
+        };
+        /** @enum {string} */
+        PairStatus: "pending" | "approved" | "denied";
+        /** @description A pending pairing request, as shown to the user who's about to approve it. */
+        PairingRequest: {
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            deviceName: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         RefreshRequest: {
             refreshToken: string;
         };
@@ -693,6 +830,7 @@ export interface components {
             id: string;
             /** Format: date-time */
             lastUsedAt: string;
+            signInMethod: components["schemas"]["SignInMethod"];
         };
         /** @description A public, read-only link to a file or folder. */
         ShareLink: {
@@ -727,6 +865,11 @@ export interface components {
              */
             size: number;
         };
+        /**
+         * @description How a session was signed in.
+         * @enum {string}
+         */
+        SignInMethod: "password" | "pairing";
         /**
          * @description Which storage area a path refers to.
          * @enum {string}
@@ -863,6 +1006,158 @@ export interface operations {
                 content?: never;
             };
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairDecisionRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deny: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairDecisionRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    poll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairPollRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairPollResponse"];
+                };
+            };
+            /** @description Unknown or expired; start over */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairStartRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairStartResponse"];
+                };
+            };
+            /** @description Too many pending requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    show: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description As shown on the device */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PairingRequest"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

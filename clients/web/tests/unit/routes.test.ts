@@ -28,3 +28,10 @@ describe("restoredName", () => {
     expect(restoredName(".bashrc")).toBe(".bashrc (restored)");
   });
 });
+
+describe("account routes", () => {
+  it("parses devices and pair", () => {
+    expect(parseRoute("/devices")).toEqual({ page: "devices" });
+    expect(parseRoute("/pair")).toEqual({ page: "pair" });
+  });
+});

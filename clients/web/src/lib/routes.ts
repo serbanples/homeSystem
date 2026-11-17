@@ -7,6 +7,8 @@ export type Route =
   | { page: "drive"; space: SpaceName; path: string }
   | { page: "trash"; space: SpaceName }
   | { page: "links" }
+  | { page: "devices" }
+  | { page: "pair" }
   | { page: "share"; token: string; path: string };
 
 function decodeSegments(rest: string): string[] {
@@ -37,6 +39,9 @@ export function trashUrl(space: SpaceName): string {
 }
 
 export const LINKS_URL = "/links";
+export const DEVICES_URL = "/devices";
+/** Where pairing codes are approved (the server returns this as `verificationPath`). */
+export const PAIR_URL = "/pair";
 
 export function parseRoute(pathname: string): Route | null {
   const drive = parseFolderUrl(pathname);
@@ -44,6 +49,8 @@ export function parseRoute(pathname: string): Route | null {
   const trash = /^\/trash\/(home|shared)\/?$/.exec(pathname);
   if (trash) return { page: "trash", space: trash[1] as SpaceName };
   if (/^\/links\/?$/.test(pathname)) return { page: "links" };
+  if (/^\/devices\/?$/.test(pathname)) return { page: "devices" };
+  if (/^\/pair\/?$/.test(pathname)) return { page: "pair" };
   const share = /^\/s\/([A-Za-z0-9_-]+)(\/.*)?$/.exec(pathname);
   if (share) {
     return { page: "share", token: share[1]!, path: `/${decodeSegments(share[2] ?? "").join("/")}` };

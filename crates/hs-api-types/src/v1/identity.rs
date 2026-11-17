@@ -142,4 +142,106 @@ pub struct Session {
     pub last_used_at: OffsetDateTime,
     /// True for the session making this request.
     pub current: bool,
+    pub sign_in_method: SignInMethod,
+}
+
+/// How a session was signed in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInMethod {
+    /// Username and password on the device itself.
+    Password,
+    /// Approved from another signed-in device with a pairing code.
+    Pairing,
+}
+
+impl SignInMethod {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Password => "password",
+            Self::Pairing => "pairing",
+        }
+    }
+}
+
+impl std::str::FromStr for SignInMethod {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "password" => Ok(Self::Password),
+            "pairing" => Ok(Self::Pairing),
+            other => Err(format!("unknown sign-in method `{other}`")),
+        }
+    }
+}
+
+/// A device (TV, phone) asks to be signed in without typing a password.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PairStartRequest {
+    /// Shown to the approving user and in their device list, e.g. "Living room TV".
+    pub device_name: String,
+}
+
+/// What the device shows and keeps while it waits for approval.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PairStartResponse {
+    /// Show this to the user (also as a QR code linking to `verificationPath?code=`).
+    /// Format `XXXX-XXXX`; case and the dash don't matter when entered.
+    pub code: String,
+    /// Where the user approves, on the same server: `/pair`.
+    pub verification_path: String,
+    /// Secret: keep it on the device and poll with it. Never show it.
+    pub pairing_id: String,
+    /// Seconds until the code expires.
+    pub expires_in: u64,
+    /// Poll at most this often (seconds).
+    pub interval: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PairPollRequest {
+    pub pairing_id: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum PairStatus {
+    /// Nobody has answered yet; poll again after `interval`.
+    Pending,
+    /// Approved: `tokens` holds the device's own session (delivered once).
+    Approved,
+    /// The user said no. Start over to try again.
+    Denied,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PairPollResponse {
+    pub status: PairStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    pub tokens: Option<TokenResponse>,
+}
+
+/// A pending pairing request, as shown to the user who's about to approve it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PairingRequest {
+    pub code: String,
+    pub device_name: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub expires_at: OffsetDateTime,
+}
+
+/// Approve or deny a pairing request by its code.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PairDecisionRequest {
+    pub code: String,
 }

@@ -190,3 +190,54 @@ describe("api client", () => {
     expect(onLogout).toHaveBeenCalledOnce();
   });
 });
+
+describe("pairDevice", () => {
+  function pairingServer(answers: ("pending" | "approved" | "denied")[]) {
+    const polls: string[] = [];
+    const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = input instanceof Request ? input : new Request(input, init);
+      const path = new URL(req.url).pathname;
+      expect(req.headers.get("authorization")).toBeNull();
+      if (path === "/api/v1/auth/pair/start") {
+        return json(200, {
+          code: "ABCD-EFGH",
+          verificationPath: "/pair",
+          pairingId: "id.secret",
+          expiresIn: 600,
+          interval: 2,
+        });
+      }
+      if (path === "/api/v1/auth/pair/poll") {
+        polls.push(((await req.json()) as { pairingId: string }).pairingId);
+        const status = answers.shift() ?? "pending";
+        return json(200, status === "approved" ? { status, tokens: tokenResponse(7) } : { status });
+      }
+      return json(404, { code: "not_found", message: "no" });
+    };
+    return { fetch, polls };
+  }
+
+  it("shows the code, waits, and stores the tokens", async () => {
+    const server = pairingServer(["pending", "pending", "approved"]);
+    const tokens = memoryTokenStore();
+    const api = createApi({ baseUrl: "http://h", fetch: server.fetch, tokens });
+    const waits: number[] = [];
+    let shown = "";
+    const user = await api.pairDevice("TV", {
+      onCode: (s) => (shown = s.code),
+      sleep: async (ms) => void waits.push(ms),
+    });
+    expect(shown).toBe("ABCD-EFGH");
+    expect(user.username).toBe("ana");
+    expect(tokens.get()?.accessToken).toBe("access-7");
+    expect(server.polls).toEqual(["id.secret", "id.secret", "id.secret"]);
+    expect(waits).toEqual([2000, 2000, 2000]);
+  });
+
+  it("throws when denied", async () => {
+    const server = pairingServer(["denied"]);
+    const api = createApi({ baseUrl: "http://h", fetch: server.fetch, tokens: memoryTokenStore() });
+    const error = await apiError(api.pairDevice("TV", { onCode: () => {}, sleep: async () => {} }));
+    expect(error.code).toBe("forbidden");
+  });
+});

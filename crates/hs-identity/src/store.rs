@@ -1,6 +1,6 @@
-//! All SQL for users and sessions.
+//! All SQL for users, sessions and pairing requests.
 
-use hs_api_types::v1::{Role, Session, User};
+use hs_api_types::v1::{PairStatus, Role, Session, SignInMethod, User};
 use hs_core::db::Pool;
 use sqlx::Row;
 use time::OffsetDateTime;
@@ -12,7 +12,7 @@ pub fn now() -> i64 {
     OffsetDateTime::now_utc().unix_timestamp()
 }
 
-fn ts(secs: i64) -> OffsetDateTime {
+pub fn ts(secs: i64) -> OffsetDateTime {
     OffsetDateTime::from_unix_timestamp(secs).unwrap_or(OffsetDateTime::UNIX_EPOCH)
 }
 
@@ -191,18 +191,20 @@ pub async fn create_session(
     db: &Pool,
     user_id: Uuid,
     device_name: &str,
+    method: SignInMethod,
     refresh_hash: &[u8],
     expires_at: i64,
 ) -> Result<Uuid, sqlx::Error> {
     let id = Uuid::now_v7();
     let now = now();
     sqlx::query(
-        "INSERT INTO sessions (id, user_id, device_name, refresh_hash, created_at, last_used_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO sessions (id, user_id, device_name, sign_in_method, refresh_hash, created_at, last_used_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(id)
     .bind(user_id)
     .bind(device_name)
+    .bind(method.as_str())
     .bind(refresh_hash)
     .bind(now)
     .bind(now)
@@ -304,7 +306,7 @@ pub async fn list_sessions(
     current: Uuid,
 ) -> Result<Vec<Session>, sqlx::Error> {
     let rows = sqlx::query(
-        "SELECT id, device_name, created_at, last_used_at FROM sessions
+        "SELECT id, device_name, sign_in_method, created_at, last_used_at FROM sessions
          WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
          ORDER BY last_used_at DESC",
     )
@@ -321,7 +323,171 @@ pub async fn list_sessions(
                 created_at: ts(row.try_get("created_at")?),
                 last_used_at: ts(row.try_get("last_used_at")?),
                 current: id == current,
+                sign_in_method: row
+                    .try_get::<&str, _>("sign_in_method")?
+                    .parse()
+                    .map_err(|e: String| sqlx::Error::Decode(e.into()))?,
             })
         })
         .collect()
+}
+
+// --- pairing ----------------------------------------------------------------
+
+pub struct NewPairing<'a> {
+    pub id: Uuid,
+    pub secret_hash: &'a [u8],
+    pub code: &'a str,
+    pub device_name: &'a str,
+    pub expires_at: i64,
+}
+
+pub struct PairingRecord {
+    pub id: Uuid,
+    pub secret_hash: Vec<u8>,
+    pub code: String,
+    pub device_name: String,
+    pub status: PairStatus,
+    pub user_id: Option<Uuid>,
+    pub created_at: i64,
+    pub expires_at: i64,
+}
+
+fn parse_status(raw: &str) -> Result<PairStatus, sqlx::Error> {
+    match raw {
+        "pending" => Ok(PairStatus::Pending),
+        "approved" => Ok(PairStatus::Approved),
+        "denied" => Ok(PairStatus::Denied),
+        other => Err(sqlx::Error::Decode(
+            format!("unknown pairing status `{other}`").into(),
+        )),
+    }
+}
+
+fn pairing_from_row(row: &sqlx::sqlite::SqliteRow) -> Result<PairingRecord, sqlx::Error> {
+    Ok(PairingRecord {
+        id: row.try_get("id")?,
+        secret_hash: row.try_get("secret_hash")?,
+        code: row.try_get("code")?,
+        device_name: row.try_get("device_name")?,
+        status: parse_status(row.try_get("status")?)?,
+        user_id: row.try_get("user_id")?,
+        created_at: row.try_get("created_at")?,
+        expires_at: row.try_get("expires_at")?,
+    })
+}
+
+macro_rules! pairing_columns {
+    () => {
+        "id, secret_hash, code, device_name, status, user_id, created_at, expires_at"
+    };
+}
+
+pub async fn delete_expired_pairings(db: &Pool) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM pairings WHERE expires_at <= ?")
+        .bind(now())
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn count_pending_pairings(db: &Pool) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT count(*) FROM pairings WHERE status = 'pending' AND expires_at > ?")
+        .bind(now())
+        .fetch_one(db)
+        .await
+}
+
+/// Returns false if the code is already in use (pick another).
+pub async fn create_pairing(db: &Pool, new: NewPairing<'_>) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "INSERT INTO pairings (id, secret_hash, code, device_name, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (code) DO NOTHING",
+    )
+    .bind(new.id)
+    .bind(new.secret_hash)
+    .bind(new.code)
+    .bind(new.device_name)
+    .bind(now())
+    .bind(new.expires_at)
+    .execute(db)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+/// A live, still pending request by its user code.
+pub async fn get_pending_pairing(
+    db: &Pool,
+    code: &str,
+) -> Result<Option<PairingRecord>, sqlx::Error> {
+    sqlx::query(concat!(
+        "SELECT ",
+        pairing_columns!(),
+        " FROM pairings WHERE code = ? AND status = 'pending' AND expires_at > ?"
+    ))
+    .bind(code)
+    .bind(now())
+    .fetch_optional(db)
+    .await?
+    .map(|row| pairing_from_row(&row))
+    .transpose()
+}
+
+/// A live request by id, whatever its status.
+pub async fn get_pairing(db: &Pool, id: Uuid) -> Result<Option<PairingRecord>, sqlx::Error> {
+    sqlx::query(concat!(
+        "SELECT ",
+        pairing_columns!(),
+        " FROM pairings WHERE id = ? AND expires_at > ?"
+    ))
+    .bind(id)
+    .bind(now())
+    .fetch_optional(db)
+    .await?
+    .map(|row| pairing_from_row(&row))
+    .transpose()
+}
+
+/// Approve (for `user_id`) or deny a pending request. False if it isn't pending
+/// any more (answered by someone else, or expired).
+pub async fn decide_pairing(
+    db: &Pool,
+    code: &str,
+    status: PairStatus,
+    user_id: Option<Uuid>,
+) -> Result<bool, sqlx::Error> {
+    let status = match status {
+        PairStatus::Approved => "approved",
+        PairStatus::Denied => "denied",
+        PairStatus::Pending => "pending",
+    };
+    Ok(sqlx::query(
+        "UPDATE pairings SET status = ?, user_id = ?
+         WHERE code = ? AND status = 'pending' AND expires_at > ?",
+    )
+    .bind(status)
+    .bind(user_id)
+    .bind(code)
+    .bind(now())
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+/// Delete an answered request, returning it, exactly once: concurrent polls
+/// can't both receive the tokens.
+pub async fn take_answered_pairing(
+    db: &Pool,
+    id: Uuid,
+) -> Result<Option<PairingRecord>, sqlx::Error> {
+    sqlx::query(concat!(
+        "DELETE FROM pairings WHERE id = ? AND status != 'pending' RETURNING ",
+        pairing_columns!()
+    ))
+    .bind(id)
+    .fetch_optional(db)
+    .await?
+    .map(|row| pairing_from_row(&row))
+    .transpose()
 }

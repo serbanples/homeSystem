@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
 import type { User } from "@homesystem/api-client";
 import { api, errorMessage } from "../api";
+import { PairWithCode } from "../components/PairWithCode";
 
 export function Login({ onLogin }: { onLogin: (user: User) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [withCode, setWithCode] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -20,13 +22,28 @@ export function Login({ onLogin }: { onLogin: (user: User) => void }) {
     }
   }
 
+  const brand = (
+    <div className="brand">
+      <img src="/favicon.svg" alt="" width={36} height={36} />
+      <h1>homeSystem</h1>
+    </div>
+  );
+
+  if (withCode) {
+    return (
+      <main className="login">
+        <div className="card login-card">
+          {brand}
+          <PairWithCode deviceName={browserName()} onLogin={onLogin} onCancel={() => setWithCode(false)} />
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="login">
       <form className="card login-card" onSubmit={submit}>
-        <div className="brand">
-          <img src="/favicon.svg" alt="" width={36} height={36} />
-          <h1>homeSystem</h1>
-        </div>
+        {brand}
         <label className="field">
           <span>Username</span>
           <input
@@ -57,6 +74,9 @@ export function Login({ onLogin }: { onLogin: (user: User) => void }) {
         )}
         <button className="button primary wide" type="submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
+        </button>
+        <button type="button" className="button ghost wide" onClick={() => setWithCode(true)}>
+          Sign in with a code
         </button>
       </form>
     </main>

@@ -1,4 +1,4 @@
-//! Identity service: users, device sessions, login and access tokens.
+//! Identity service: users, device sessions, login, device pairing and access tokens.
 //!
 //! - Passwords: Argon2id. Unknown users and wrong passwords look identical
 //!   (same error, same timing).
@@ -12,6 +12,7 @@
 pub mod api;
 pub mod config;
 pub mod keys;
+pub mod pairing;
 pub mod passwords;
 pub mod store;
 pub mod tokens;
@@ -33,6 +34,7 @@ pub struct AppState {
     pub verifier: Arc<TokenVerifier>,
     pub access_ttl: Duration,
     pub refresh_ttl: Duration,
+    pub pairing: pairing::PairingSettings,
 }
 
 impl FromRef<AppState> for Arc<TokenVerifier> {
@@ -56,6 +58,7 @@ impl AppState {
             })?),
             access_ttl,
             refresh_ttl,
+            pairing: pairing::PairingSettings::default(),
         })
     }
 }
@@ -82,5 +85,7 @@ pub async fn init(config: &Config) -> anyhow::Result<AppState> {
     store::MIGRATOR.run(&db).await?;
     let key = keys::load_or_create(&config.data_dir)?;
     keys::publish(&key, &config.public_keys_path)?;
-    AppState::new(db, &key, config.access_ttl(), config.refresh_ttl())
+    let mut state = AppState::new(db, &key, config.access_ttl(), config.refresh_ttl())?;
+    state.pairing = config.pairing();
+    Ok(state)
 }

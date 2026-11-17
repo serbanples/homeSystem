@@ -1,14 +1,16 @@
 import { useEffect, useState } from "react";
 import type { User } from "@homesystem/api-client";
 import { api, onSessionEnded } from "./api";
+import { Devices } from "./pages/Devices";
 import { Drive } from "./pages/Drive";
 import { Links } from "./pages/Links";
 import { Login } from "./pages/Login";
+import { Pair } from "./pages/Pair";
 import { PublicShare } from "./pages/PublicShare";
 import { Trash } from "./pages/Trash";
 import { folderUrl } from "./lib/paths";
 import { navigate, usePathname } from "./lib/router";
-import { LINKS_URL, parseRoute, type Route } from "./lib/routes";
+import { DEVICES_URL, LINKS_URL, parseRoute, type Route } from "./lib/routes";
 
 export function App() {
   const [user, setUser] = useState<User | null>(api.currentUser());
@@ -34,6 +36,7 @@ export function App() {
     { label: "My files", href: folderUrl("home", "/"), active: isSpace(route, "home") },
     { label: "Shared", href: folderUrl("shared", "/"), active: isSpace(route, "shared") },
     ...(user.role === "child" ? [] : [{ label: "Links", href: LINKS_URL, active: route.page === "links" }]),
+    { label: "Devices", href: DEVICES_URL, active: route.page === "devices" || route.page === "pair" },
   ];
 
   return (
@@ -70,7 +73,7 @@ export function App() {
           </button>
         </div>
       </header>
-      <main>{page(route, user)}</main>
+      <main>{page(route, user, () => setUser(null))}</main>
     </div>
   );
 }
@@ -79,7 +82,7 @@ function isSpace(route: Route, space: "home" | "shared"): boolean {
   return (route.page === "drive" || route.page === "trash") && route.space === space;
 }
 
-function page(route: Route, user: User) {
+function page(route: Route, user: User, signedOut: () => void) {
   switch (route.page) {
     case "drive":
       return <Drive key={`${route.space}:${route.path}`} space={route.space} path={route.path} user={user} />;
@@ -87,6 +90,10 @@ function page(route: Route, user: User) {
       return <Trash key={route.space} space={route.space} />;
     case "links":
       return <Links />;
+    case "devices":
+      return <Devices onSignedOut={signedOut} />;
+    case "pair":
+      return <Pair user={user} initialCode={new URLSearchParams(window.location.search).get("code") ?? ""} />;
     case "share":
       return null; // handled above
   }

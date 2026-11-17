@@ -36,6 +36,9 @@ export type TrashItem = Schemas["TrashItem"];
 export type ShareLink = Schemas["ShareLink"];
 export type SharedItem = Schemas["SharedItem"];
 export type ThumbnailSize = Schemas["ThumbnailSize"];
+export type PairStartResponse = Schemas["PairStartResponse"];
+export type PairingRequest = Schemas["PairingRequest"];
+export type SignInMethod = Schemas["SignInMethod"];
 
 /** Tokens as persisted by a {@link TokenStore}. */
 export interface Tokens {
@@ -125,7 +128,20 @@ export interface ApiOptions {
 }
 
 const API_PREFIX = "/api/v1";
-const PUBLIC_PATHS = [`${API_PREFIX}/auth/login`, `${API_PREFIX}/auth/refresh`];
+const PUBLIC_PATHS = [
+  `${API_PREFIX}/auth/login`,
+  `${API_PREFIX}/auth/refresh`,
+  `${API_PREFIX}/auth/pair/start`,
+  `${API_PREFIX}/auth/pair/poll`,
+];
+
+export interface PairOptions {
+  /** Called once the code is known: show it (and a QR code) to the user. */
+  onCode: (start: PairStartResponse) => void;
+  signal?: AbortSignal;
+  /** Injected for tests. */
+  sleep?: (ms: number) => Promise<void>;
+}
 
 export function createApi(options: ApiOptions) {
   const baseFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
@@ -236,6 +252,37 @@ export function createApi(options: ApiOptions) {
       );
       store(tokens);
       return tokens.user;
+    },
+
+    /**
+     * Sign this device in by pairing: shows a code via `onCode`, then waits until a
+     * signed-in user approves it at `/pair`. Resolves with the user; throws an
+     * {@link ApiError} with code `forbidden` if denied or `not_found` if the code
+     * expired.
+     */
+    async pairDevice(deviceName: string, opts: PairOptions): Promise<User> {
+      const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
+      const start = await unwrap(client.POST("/auth/pair/start", { body: { deviceName } }));
+      opts.onCode(start);
+      for (;;) {
+        await sleep(start.interval * 1000);
+        opts.signal?.throwIfAborted();
+        let result: Schemas["PairPollResponse"];
+        try {
+          result = await unwrap(client.POST("/auth/pair/poll", { body: { pairingId: start.pairingId } }));
+        } catch (e) {
+          // Offline for a moment: keep waiting until the code expires.
+          if (e instanceof ApiError && e.code === "network") continue;
+          throw e;
+        }
+        if (result.status === "approved" && result.tokens) {
+          store(result.tokens);
+          return result.tokens.user;
+        }
+        if (result.status === "denied") {
+          throw new ApiError(403, { code: "forbidden", message: "The request was denied." });
+        }
+      }
     },
 
     async logout(): Promise<void> {

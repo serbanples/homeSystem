@@ -215,3 +215,40 @@ async fn share_links_pass_without_a_token() {
         );
     }
 }
+
+#[tokio::test]
+async fn pairing_start_is_public_and_rate_limited_like_login() {
+    let identity = tcp_upstream("identity").await;
+    let gw = gateway_with_limits(
+        vec![("/api/v1/auth", &identity)],
+        None,
+        RateLimitConfig {
+            logins_per_min: 1.0,
+            login_burst: 2.0,
+            ..RateLimitConfig::default()
+        },
+    );
+    let start = || {
+        Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/auth/pair/start")
+    };
+    assert_eq!(gw.send(start(), Body::empty()).await.status, StatusCode::OK);
+    assert_eq!(gw.send(start(), Body::empty()).await.status, StatusCode::OK);
+    assert_eq!(
+        gw.send(start(), Body::empty()).await.status,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    // Polling is public too, under the normal limit; approving needs a token.
+    let poll = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/auth/pair/poll");
+    assert_eq!(gw.send(poll, Body::empty()).await.status, StatusCode::OK);
+    let approve = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/auth/pair/approve");
+    assert_eq!(
+        gw.send(approve, Body::empty()).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+}

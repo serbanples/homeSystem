@@ -3,7 +3,7 @@
 use axum::{extract::State, http::StatusCode};
 use hs_api_types::v1::{
     ApiError, ChangePasswordRequest, CreateUserRequest, LoginRequest, Page, PageQuery,
-    RefreshRequest, Session, TokenResponse, UpdateUserRequest, User,
+    RefreshRequest, Session, SignInMethod, TokenResponse, UpdateUserRequest, User,
 };
 use hs_core::{
     auth::{AuthUser, Claims},
@@ -34,6 +34,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(revoke_session))
         .routes(routes!(list_users, create_user))
         .routes(routes!(get_user, update_user, delete_user))
+        .merge(crate::pairing::routes())
 }
 
 // --- auth -------------------------------------------------------------------
@@ -69,16 +70,13 @@ async fn login(
         return Err(AppError::forbidden("account disabled"));
     }
 
-    let device = req
-        .device_name
-        .map(|d| d.trim().chars().take(64).collect::<String>())
-        .filter(|d| !d.is_empty())
-        .unwrap_or_else(|| "Unknown device".to_owned());
+    let device = device_label(req.device_name);
     let secret = tokens::new_secret();
     let session = store::create_session(
         &state.db,
         user.id,
         &device,
+        SignInMethod::Password,
         &secret.hash,
         store::now() + state.refresh_ttl_secs(),
     )
@@ -366,6 +364,20 @@ async fn delete_user(
 
 // --- helpers ----------------------------------------------------------------
 
+/// A device name for the session list: trimmed, at most 64 characters, no
+/// control characters.
+pub(crate) fn device_label(name: Option<String>) -> String {
+    name.map(|d| {
+        d.trim()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(64)
+            .collect::<String>()
+    })
+    .filter(|d| !d.is_empty())
+    .unwrap_or_else(|| "Unknown device".to_owned())
+}
+
 async fn load_user(state: &AppState, id: Uuid) -> AppResult<User> {
     store::get_user(&state.db, id)
         .await?
@@ -405,11 +417,16 @@ pub async fn create_user_inner(state: &AppState, req: CreateUserRequest) -> AppR
 }
 
 impl AppState {
-    fn refresh_ttl_secs(&self) -> i64 {
+    pub(crate) fn refresh_ttl_secs(&self) -> i64 {
         i64::try_from(self.refresh_ttl.as_secs()).unwrap_or(i64::MAX / 2)
     }
 
-    fn token_response(&self, user: User, session: Uuid, secret: &str) -> AppResult<TokenResponse> {
+    pub(crate) fn token_response(
+        &self,
+        user: User,
+        session: Uuid,
+        secret: &str,
+    ) -> AppResult<TokenResponse> {
         let claims = Claims::new(user.id, session, user.role, self.access_ttl);
         Ok(TokenResponse {
             access_token: self.issuer.sign(&claims)?,
