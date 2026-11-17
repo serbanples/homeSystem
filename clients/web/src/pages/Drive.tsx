@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import type { Entry, Space, User } from "@homesystem/api-client";
-import { api, errorMessage } from "../api";
+import { api, errorMessage, RESUMABLE_THRESHOLD, resumeStore } from "../api";
 import { ConfirmDialog, PromptDialog } from "../components/Dialog";
 import {
   breadcrumbs,
@@ -17,6 +17,8 @@ interface Upload {
   id: number;
   name: string;
   state: "uploading" | "done" | "failed";
+  /** 0–100 for resumable uploads. */
+  percent?: number;
   error?: string;
 }
 
@@ -72,7 +74,18 @@ export function Drive({ space, path, user }: { space: Space; path: string; user:
       list.map(async (file, i) => {
         const id = items[i]!.id;
         try {
-          await api.upload(space, joinPath(path, file.name), file);
+          const dest = joinPath(path, file.name);
+          if (file.size >= RESUMABLE_THRESHOLD) {
+            await api.uploadResumable(space, dest, file, {
+              resume: resumeStore,
+              onProgress: (sent, total) => {
+                const percent = total ? Math.floor((sent / total) * 100) : 100;
+                setUploads((u) => u.map((x) => (x.id === id ? { ...x, percent } : x)));
+              },
+            });
+          } else {
+            await api.upload(space, dest, file);
+          }
           setUploads((u) => u.map((x) => (x.id === id ? { ...x, state: "done" } : x)));
         } catch (err) {
           setUploads((u) =>
@@ -199,7 +212,15 @@ export function Drive({ space, path, user }: { space: Space; path: string; user:
           {uploads.slice(0, 5).map((u) => (
             <li key={u.id} className={u.state}>
               <span className="name">{u.name}</span>
-              <span>{u.state === "failed" ? u.error : u.state === "done" ? "Uploaded" : "Uploading…"}</span>
+              <span>
+                {u.state === "failed"
+                  ? u.error
+                  : u.state === "done"
+                    ? "Uploaded"
+                    : u.percent !== undefined
+                      ? `Uploading… ${u.percent}%`
+                      : "Uploading…"}
+              </span>
             </li>
           ))}
         </ul>

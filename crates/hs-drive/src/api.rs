@@ -35,10 +35,11 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(create_folder))
         .routes(routes!(move_entry))
         .routes(routes!(download, upload))
+        .merge(crate::uploads::routes())
 }
 
 /// Resolve the space for this request, enforcing write access.
-async fn open_space(
+pub(crate) async fn open_space(
     state: &AppState,
     claims: &Claims,
     space: Space,
@@ -224,7 +225,8 @@ async fn download(
 }
 
 /// Upload a file as the raw request body (best for small files; large files use
-/// resumable uploads). Returns 201 when created, 200 when replaced.
+/// resumable uploads at `/drive/{space}/uploads`). Returns 201 when created,
+/// 200 when replaced.
 #[utoipa::path(put, path = "/drive/{space}/content", tag = TAG,
     security(("bearer" = [])),
     params(("space" = Space, Path), UploadQuery),

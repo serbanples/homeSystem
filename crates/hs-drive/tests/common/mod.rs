@@ -1,6 +1,6 @@
 #![allow(dead_code)] // each test file uses a different subset
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use axum::{
     body::Body,
@@ -12,7 +12,7 @@ use hs_core::{
     auth::{Claims, PublicKeySet, SigningKeyPair, TokenIssuer, TokenVerifier},
     events::EventBus,
 };
-use hs_drive::{storage::Storage, AppState};
+use hs_drive::{storage::Storage, store, AppState, Settings};
 use http_body_util::BodyExt;
 use serde_json::Value;
 use tower::ServiceExt;
@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 pub struct TestApp {
     pub router: Router,
+    pub state: AppState,
     pub events: EventBus,
     pub dir: tempfile::TempDir,
     issuer: TokenIssuer,
@@ -42,25 +43,32 @@ pub struct TestUser {
     pub token: String,
 }
 
-pub fn app() -> TestApp {
-    app_with_events(EventBus::memory())
+pub async fn app() -> TestApp {
+    app_with(EventBus::memory(), Settings::default()).await
 }
 
-pub fn app_with_events(events: EventBus) -> TestApp {
+pub async fn app_with_events(events: EventBus) -> TestApp {
+    app_with(events, Settings::default()).await
+}
+
+pub async fn app_with(events: EventBus, settings: Settings) -> TestApp {
     let dir = tempfile::tempdir().unwrap();
     let key = SigningKeyPair::generate();
-    let state = AppState {
-        storage: Arc::new(Storage::open(dir.path()).unwrap()),
-        verifier: Arc::new(
-            TokenVerifier::new(&PublicKeySet {
-                keys: vec![key.public_key()],
-            })
-            .unwrap(),
-        ),
-        events: events.clone(),
-    };
+    let db = hs_core::db::open_sqlite_memory().await.unwrap();
+    store::MIGRATOR.run(&db).await.unwrap();
+    let state = AppState::new(
+        Storage::open(dir.path()).unwrap(),
+        TokenVerifier::new(&PublicKeySet {
+            keys: vec![key.public_key()],
+        })
+        .unwrap(),
+        events.clone(),
+        db,
+        settings,
+    );
     TestApp {
-        router: hs_drive::router(state),
+        router: hs_drive::router(state.clone()),
+        state,
         events,
         dir,
         issuer: TokenIssuer::new(&key),

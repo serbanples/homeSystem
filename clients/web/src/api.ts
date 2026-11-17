@@ -1,4 +1,4 @@
-import { createApi, storageTokenStore } from "@homesystem/api-client";
+import { createApi, storageResumeStore, storageTokenStore } from "@homesystem/api-client";
 
 const listeners = new Set<() => void>();
 
@@ -8,6 +8,12 @@ export const api = createApi({
   tokens: storageTokenStore(window.localStorage),
   onLogout: () => listeners.forEach((l) => l()),
 });
+
+/** Remembers unfinished resumable uploads across page reloads. */
+export const resumeStore = storageResumeStore(window.localStorage);
+
+/** Files at least this big go up in resumable chunks (with progress). */
+export const RESUMABLE_THRESHOLD = 4 * 1024 * 1024;
 
 /** Subscribe to "session ended" (refresh failed or logged out elsewhere). */
 export function onSessionEnded(listener: () => void): () => void {

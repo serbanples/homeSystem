@@ -69,7 +69,8 @@ export interface paths {
         get: operations["download"];
         /**
          * Upload a file as the raw request body (best for small files; large files use
-         *     resumable uploads). Returns 201 when created, 200 when replaced.
+         *     resumable uploads at `/drive/{space}/uploads`). Returns 201 when created,
+         *     200 when replaced.
          */
         put: operations["upload"];
         post?: never;
@@ -146,6 +147,49 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/drive/{space}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a resumable upload. `Upload-Metadata` must carry `path` (destination,
+         *     parent folder must exist) and may carry `overwrite` (`true` to replace a file).
+         */
+        post: operations["create_upload"];
+        delete?: never;
+        /** Discover the server's tus support. No authentication needed. */
+        options: operations["capabilities"];
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/{space}/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel an upload and discard its bytes. */
+        delete: operations["cancel"];
+        options?: never;
+        /** Where an upload stands: `Upload-Offset` is where to resume. */
+        head: operations["upload_status"];
+        /**
+         * Append bytes at `Upload-Offset` (must equal the current offset). When the
+         *     upload is complete the file appears at its destination.
+         */
+        patch: operations["append"];
         trace?: never;
     };
     "/me": {
@@ -308,7 +352,7 @@ export interface components {
          * @description Machine-readable error category. Clients branch on this, never on `message`.
          * @enum {string}
          */
-        ErrorCode: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "payload_too_large" | "rate_limited" | "internal" | "unavailable";
+        ErrorCode: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "conflict" | "precondition_failed" | "payload_too_large" | "rate_limited" | "internal" | "unavailable";
         LoginRequest: {
             /** @description Shown in the user's session list, e.g. "Ana's iPhone". */
             deviceName?: string;
@@ -793,6 +837,244 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_upload: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description `1.0.0` */
+                "Tus-Resumable": string;
+                /** @description Total size in bytes */
+                "Upload-Length": number;
+                /** @description tus metadata: comma-separated `key base64(value)` pairs; keys `path` (required) and `overwrite` */
+                "Upload-Metadata": string;
+            };
+            path: {
+                space: components["schemas"]["Space"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created; continue with PATCH at `Location` */
+            201: {
+                headers: {
+                    /** @description Upload URL */
+                    Location?: string;
+                    /** @description HTTP date after which an idle upload is discarded */
+                    "Upload-Expires"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The destination exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unsupported tus version */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Larger than allowed or than the free space */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    capabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space: components["schemas"]["Space"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    /** @description `creation,termination,expiration` */
+                    "Tus-Extension"?: string;
+                    /** @description Largest accepted upload, when limited */
+                    "Tus-Max-Size"?: number;
+                    /** @description Always `1.0.0` */
+                    "Tus-Resumable"?: string;
+                    "Tus-Version"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description `1.0.0` */
+                "Tus-Resumable": string;
+            };
+            path: {
+                space: components["schemas"]["Space"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description A PATCH is in progress; retry */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    upload_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space: components["schemas"]["Space"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    "Upload-Expires"?: string;
+                    "Upload-Length"?: number;
+                    /** @description Bytes received and stored */
+                    "Upload-Offset"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown, expired, finished or someone else's upload */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    append: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description `1.0.0` */
+                "Tus-Resumable": string;
+                /** @description Current offset (from HEAD or the previous PATCH) */
+                "Upload-Offset": number;
+            };
+            path: {
+                space: components["schemas"]["Space"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/offset+octet-stream": number[];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    /** @description Absent once the upload is complete */
+                    "Upload-Expires"?: string;
+                    /** @description New offset */
+                    "Upload-Offset"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Offset mismatch, another request is writing this upload, or the destination now exists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            412: {
                 headers: {
                     [name: string]: unknown;
                 };

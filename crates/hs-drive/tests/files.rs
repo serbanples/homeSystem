@@ -10,7 +10,7 @@ use serde_json::json;
 
 #[tokio::test]
 async fn upload_list_download_round_trip() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
 
     assert_eq!(
@@ -38,7 +38,7 @@ async fn upload_list_download_round_trip() {
 
 #[tokio::test]
 async fn range_requests_return_partial_content() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     app.upload(&ana, "home", "/movie.mp4", b"0123456789").await;
 
@@ -58,7 +58,7 @@ async fn range_requests_return_partial_content() {
 
 #[tokio::test]
 async fn listing_puts_folders_first_and_paginates() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     for f in ["b.txt", "A.txt", "c.txt"] {
         app.upload(&ana, "home", &format!("/{f}"), b"x").await;
@@ -92,7 +92,7 @@ async fn listing_puts_folders_first_and_paginates() {
 
 #[tokio::test]
 async fn upload_conflicts_unless_overwrite() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     app.upload(&ana, "home", "/a.txt", b"one").await;
     let res = app.upload(&ana, "home", "/a.txt", b"two").await;
@@ -129,7 +129,7 @@ async fn upload_conflicts_unless_overwrite() {
 
 #[tokio::test]
 async fn upload_into_missing_folder_is_not_found() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     let res = app.upload(&ana, "home", "/nope/a.txt", b"x").await;
     assert_eq!(res.status, StatusCode::NOT_FOUND);
@@ -137,7 +137,7 @@ async fn upload_into_missing_folder_is_not_found() {
 
 #[tokio::test]
 async fn large_upload_streams_past_default_body_limit() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     let data = vec![7u8; 5 * 1024 * 1024];
     let res = app.upload(&ana, "home", "/big.bin", &data).await;
@@ -154,7 +154,7 @@ async fn large_upload_streams_past_default_body_limit() {
 
 #[tokio::test]
 async fn move_rename_and_delete() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     app.mkdir(&ana, "home", "/docs").await;
     app.upload(&ana, "home", "/draft.txt", b"hi").await;
@@ -211,7 +211,7 @@ async fn move_rename_and_delete() {
 
 #[tokio::test]
 async fn create_folder_conflict() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     assert_eq!(
         app.mkdir(&ana, "home", "/x").await.status,
@@ -225,7 +225,7 @@ async fn create_folder_conflict() {
 
 #[tokio::test]
 async fn unicode_names_round_trip_and_set_content_disposition() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     let res = app.upload(&ana, "home", "/vacanță 🌊.txt", b"x").await;
     assert_eq!(res.status, StatusCode::CREATED);
@@ -246,7 +246,7 @@ async fn unicode_names_round_trip_and_set_content_disposition() {
 
 #[tokio::test]
 async fn requires_authentication() {
-    let app = app();
+    let app = app().await;
     let res = app
         .send(
             None,
@@ -261,7 +261,7 @@ async fn requires_authentication() {
 
 #[tokio::test]
 async fn unknown_space_is_bad_request() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     let res = app.get(&ana, "/everyone/entries?path=/").await;
     assert_eq!(res.status, StatusCode::BAD_REQUEST);

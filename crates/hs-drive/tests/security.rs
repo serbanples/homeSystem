@@ -30,7 +30,7 @@ fn path_parsing_rejects_traversal_and_junk() {
 
 #[tokio::test]
 async fn traversal_through_the_api_is_rejected() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     for path in ["/../../etc/passwd", "/x/../../..", "/%2e%2e/secret"] {
         let res = app.get(&ana, &format!("/home/content?path={path}")).await;
@@ -45,7 +45,7 @@ async fn traversal_through_the_api_is_rejected() {
 
 #[tokio::test]
 async fn homes_are_private() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     let bob = app.user(Role::Admin); // even admins don't see others' homes
     app.upload(&ana, "home", "/diary.txt", b"secret").await;
@@ -57,7 +57,7 @@ async fn homes_are_private() {
 
 #[tokio::test]
 async fn shared_space_is_shared_and_read_only_for_children() {
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     let kid = app.user(Role::Child);
     assert_eq!(
@@ -105,7 +105,7 @@ async fn shared_space_is_shared_and_read_only_for_children() {
 async fn symlinks_cannot_escape_the_space() {
     use std::os::unix::fs::symlink;
 
-    let app = app();
+    let app = app().await;
     let ana = app.user(Role::Member);
     app.mkdir(&ana, "home", "/inside").await; // creates the home dir too
 

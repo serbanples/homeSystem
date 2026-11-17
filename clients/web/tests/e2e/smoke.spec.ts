@@ -73,3 +73,20 @@ test("wrong password shows an error", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert")).toHaveText("invalid username or password");
 });
+
+test("large files upload resumably", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("e2e-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/drive\/home$/);
+
+  // Over the resumable threshold: goes up in tus chunks through the gateway.
+  await page.getByTestId("file-input").setInputFiles({
+    name: "video.bin",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.alloc(5 * 1024 * 1024, 7),
+  });
+  await expect(page.getByRole("list", { name: "Uploads" })).toContainText("Uploaded");
+  await expect(page.getByRole("row", { name: /video\.bin/ })).toContainText("5.0 MB");
+});

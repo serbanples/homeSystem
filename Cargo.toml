@@ -43,6 +43,7 @@ hyper-util = { version = "0.1", features = ["tokio"] }
 axum-server = { version = "0.9", features = ["tls-rustls-ring"] }
 async-nats = "0.52"
 futures = "0.3"
+fs4 = "1"
 
 hs-core = { path = "crates/hs-core" }
 hs-api-types = { path = "crates/hs-api-types" }

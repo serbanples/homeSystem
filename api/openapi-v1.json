@@ -133,6 +133,7 @@
           "forbidden",
           "not_found",
           "conflict",
+          "precondition_failed",
           "payload_too_large",
           "rate_limited",
           "internal",
@@ -701,7 +702,7 @@
             "bearer": []
           }
         ],
-        "summary": "Upload a file as the raw request body (best for small files; large files use\nresumable uploads). Returns 201 when created, 200 when replaced.",
+        "summary": "Upload a file as the raw request body (best for small files; large files use\nresumable uploads at `/drive/{space}/uploads`). Returns 201 when created,\n200 when replaced.",
         "tags": [
           "drive"
         ]
@@ -1000,6 +1001,422 @@
         "summary": "Move or rename within a space.",
         "tags": [
           "drive"
+        ]
+      }
+    },
+    "/drive/{space}/uploads": {
+      "options": {
+        "operationId": "capabilities",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "headers": {
+              "Tus-Extension": {
+                "description": "`creation,termination,expiration`",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Tus-Max-Size": {
+                "description": "Largest accepted upload, when limited",
+                "schema": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "Tus-Resumable": {
+                "description": "Always `1.0.0`",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Tus-Version": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Discover the server's tus support. No authentication needed.",
+        "tags": [
+          "uploads"
+        ]
+      },
+      "post": {
+        "operationId": "create_upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "description": "`1.0.0`",
+            "in": "header",
+            "name": "Tus-Resumable",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Total size in bytes",
+            "in": "header",
+            "name": "Upload-Length",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "tus metadata: comma-separated `key base64(value)` pairs; keys `path` (required) and `overwrite`",
+            "in": "header",
+            "name": "Upload-Metadata",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created; continue with PATCH at `Location`",
+            "headers": {
+              "Location": {
+                "description": "Upload URL",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Expires": {
+                "description": "HTTP date after which an idle upload is discarded",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "The destination exists"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unsupported tus version"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Larger than allowed or than the free space"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start a resumable upload. `Upload-Metadata` must carry `path` (destination,\nparent folder must exist) and may carry `overwrite` (`true` to replace a file).",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/drive/{space}/uploads/{id}": {
+      "delete": {
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`1.0.0`",
+            "in": "header",
+            "name": "Tus-Resumable",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "A PATCH is in progress; retry"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel an upload and discard its bytes.",
+        "tags": [
+          "uploads"
+        ]
+      },
+      "head": {
+        "operationId": "upload_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "headers": {
+              "Upload-Expires": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Length": {
+                "schema": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "Upload-Offset": {
+                "description": "Bytes received and stored",
+                "schema": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown, expired, finished or someone else's upload"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where an upload stands: `Upload-Offset` is where to resume.",
+        "tags": [
+          "uploads"
+        ]
+      },
+      "patch": {
+        "operationId": "append",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`1.0.0`",
+            "in": "header",
+            "name": "Tus-Resumable",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Current offset (from HEAD or the previous PATCH)",
+            "in": "header",
+            "name": "Upload-Offset",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/offset+octet-stream": {
+              "schema": {
+                "items": {
+                  "format": "int32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Stored",
+            "headers": {
+              "Upload-Expires": {
+                "description": "Absent once the upload is complete",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Upload-Offset": {
+                "description": "New offset",
+                "schema": {
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Offset mismatch, another request is writing this upload, or the destination now exists"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Append bytes at `Upload-Offset` (must equal the current offset). When the\nupload is complete the file appears at its destination.",
+        "tags": [
+          "uploads"
         ]
       }
     },

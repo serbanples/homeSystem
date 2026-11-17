@@ -50,7 +50,7 @@ async fn upload_emits_file_created(app: TestApp) {
 
 #[tokio::test]
 async fn upload_publishes_file_created_in_process() {
-    upload_emits_file_created(app()).await;
+    upload_emits_file_created(app().await).await;
 }
 
 #[tokio::test]
@@ -59,12 +59,12 @@ async fn upload_publishes_file_created_over_nats() {
         return;
     };
     let bus = EventBus::connect(&nats.url).await.unwrap();
-    upload_emits_file_created(app_with_events(bus)).await;
+    upload_emits_file_created(app_with_events(bus).await).await;
 }
 
 #[tokio::test]
 async fn move_and_delete_publish_events() {
-    let app = app();
+    let app = app().await;
     let mut moves = app.events.subscribe::<EntryMoved>("t").await.unwrap();
     let mut deletes = app.events.subscribe::<EntryDeleted>("t").await.unwrap();
     let bob = app.user(Role::Member);

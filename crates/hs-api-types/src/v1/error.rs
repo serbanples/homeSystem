@@ -15,6 +15,9 @@ pub enum ErrorCode {
     NotFound,
     /// The request conflicts with the current state, e.g. a name already exists (HTTP 409).
     Conflict,
+    /// A required precondition header is missing or wrong, e.g. an unsupported
+    /// `Tus-Resumable` version (HTTP 412).
+    PreconditionFailed,
     /// The payload exceeds a limit such as quota or max upload size (HTTP 413).
     PayloadTooLarge,
     /// Too many requests; retry after the `Retry-After` header (HTTP 429).
@@ -34,6 +37,7 @@ impl ErrorCode {
             Self::Forbidden => 403,
             Self::NotFound => 404,
             Self::Conflict => 409,
+            Self::PreconditionFailed => 412,
             Self::PayloadTooLarge => 413,
             Self::RateLimited => 429,
             Self::Internal => 500,

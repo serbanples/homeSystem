@@ -9,8 +9,18 @@
  */
 import createClient from "openapi-fetch";
 import type { components, paths } from "./schema";
+import { uploadResumable, UploadError, type ResumableOptions } from "./uploads";
 
 export type { components, paths } from "./schema";
+export {
+  fingerprint,
+  storageResumeStore,
+  uploadResumable as uploadResumableWith,
+  UploadError,
+  type ResumableOptions,
+  type ResumeStore,
+  type UploadTransport,
+} from "./uploads";
 
 type Schemas = components["schemas"];
 export type User = Schemas["User"];
@@ -117,7 +127,8 @@ export function createApi(options: ApiOptions) {
   const baseFetch = options.fetch ?? globalThis.fetch.bind(globalThis);
   const now = options.now ?? Date.now;
   const margin = options.refreshMarginMs ?? 30_000;
-  const apiBase = `${options.baseUrl.replace(/\/$/, "")}${API_PREFIX}`;
+  const origin = options.baseUrl.replace(/\/$/, "");
+  const apiBase = `${origin}${API_PREFIX}`;
   let refreshing: Promise<boolean> | null = null;
 
   function store(response: TokenResponse) {
@@ -239,7 +250,34 @@ export function createApi(options: ApiOptions) {
       return response;
     },
 
-    /** Upload a whole file in one request (resumable uploads come separately). */
+    /**
+     * Upload in resumable chunks (tus): survives network drops, and with
+     * `options.resume` also reloads. Best for anything but small files.
+     */
+    async uploadResumable(
+      space: Space,
+      path: string,
+      file: Blob,
+      options: ResumableOptions = {},
+    ): Promise<Entry> {
+      try {
+        await uploadResumable(
+          { fetch: authFetch, apiBase, origin },
+          space,
+          path,
+          file,
+          options,
+        );
+      } catch (e) {
+        if (e instanceof UploadError) {
+          throw new ApiError(e.status, e.body as Partial<ApiErrorBody> | null, e.message);
+        }
+        throw e;
+      }
+      return unwrap(client.GET("/drive/{space}/entry", { params: { path: { space }, query: { path } } }));
+    },
+
+    /** Upload a whole file in one request. */
     async upload(space: Space, path: string, data: Blob, overwrite = false): Promise<Entry> {
       const url =
         `${apiBase}/drive/${space}/content?path=${encodeURIComponent(path)}` +

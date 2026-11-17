@@ -16,7 +16,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `HS_DEV_ROOT="$(mktemp -d)" HS_DEV_PORT=${port} HS_DEV_PASSWORD=e2e-password RUST_LOG=warn ../../scripts/dev.sh`,
+    command: `HS_DEV_ROOT="$(mktemp -d)" HS_DEV_PORT=${port} HS_DEV_NATS_PORT=${port + 1} HS_DEV_PASSWORD=e2e-password RUST_LOG=warn ../../scripts/dev.sh`,
     url: `http://127.0.0.1:${port}/healthz`,
     reuseExistingServer: false,
     timeout: 300_000,

@@ -3,7 +3,11 @@
 //! Layout under the storage root:
 //! - `users/<user id>/` – each user's `home` space
 //! - `shared/`          – the `shared` space
-//! - `tmp/`             – in-progress uploads (same filesystem, so rename is atomic)
+//! - `tmp/`             – in-progress single-request uploads
+//! - `uploads/<id>`     – resumable (tus) uploads in progress
+//!
+//! Everything is on one filesystem, so finished uploads are moved into place
+//! atomically (rename, or hard link when an existing file must not be replaced).
 //!
 //! Symlinks are never followed out of a space: intermediate folders are
 //! canonicalised and checked against the space root, and a symlink as the final
@@ -36,7 +40,7 @@ pub struct SpaceRoot {
 impl Storage {
     /// Create the layout under `root` if needed.
     pub fn open(root: &Path) -> anyhow::Result<Self> {
-        for dir in ["users", "shared", "tmp"] {
+        for dir in ["users", "shared", "tmp", "uploads"] {
             std::fs::create_dir_all(root.join(dir))?;
         }
         Ok(Self {
@@ -59,6 +63,28 @@ impl Storage {
         self.root.join("tmp").join(Uuid::now_v7().to_string())
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Where a resumable upload's bytes are kept until it completes.
+    pub fn upload_file(&self, id: Uuid) -> PathBuf {
+        self.root.join("uploads").join(id.simple().to_string())
+    }
+
+    pub fn uploads_dir(&self) -> PathBuf {
+        self.root.join("uploads")
+    }
+
+    pub fn tmp_dir(&self) -> PathBuf {
+        self.root.join("tmp")
+    }
+
+    /// Free bytes on the storage filesystem.
+    pub fn available_space(&self) -> std::io::Result<u64> {
+        fs4::available_space(&self.root)
+    }
+
     /// Stream `body` into `path`, replacing an existing file only if `overwrite`.
     /// Returns (entry, created).
     pub async fn write_file(
@@ -68,19 +94,8 @@ impl Storage {
         overwrite: bool,
         mut body: Body,
     ) -> Result<(Entry, bool), AppError> {
-        let name = path
-            .name()
-            .ok_or_else(|| AppError::bad_request("can't write to the root folder"))?;
-        let parent = space
-            .locate_folder(&path.parent().unwrap_or_else(DrivePath::root))
-            .await?;
-        let dest = parent.join(name);
-        let existed = match fs::symlink_metadata(&dest).await {
-            Ok(meta) if meta.is_file() && overwrite => true,
-            Ok(_) => return Err(AppError::conflict(format!("{path} already exists"))),
-            Err(e) if e.kind() == ErrorKind::NotFound => false,
-            Err(e) => return Err(e.into()),
-        };
+        // Fail before reading the body if the file can't be created.
+        space.check_new_file(path, overwrite).await?;
 
         let tmp = self.tmp_file();
         let result = async {
@@ -93,15 +108,13 @@ impl Storage {
                 }
             }
             file.sync_all().await?;
-            fs::rename(&tmp, &dest).await?;
-            Ok::<_, AppError>(())
+            space.place_file(path, &tmp, overwrite).await
         }
         .await;
         if result.is_err() {
             let _ = fs::remove_file(&tmp).await;
         }
-        result?;
-        Ok((space.entry(path).await?, !existed))
+        result
     }
 }
 
@@ -145,6 +158,55 @@ impl SpaceRoot {
         } else {
             Err(AppError::bad_request(format!("{path} is not a folder")))
         }
+    }
+
+    /// Check that a file can be written at `path`: the parent folder exists and
+    /// nothing is there yet (or a file is, and `overwrite` is set). Returns the
+    /// destination and whether a file already exists.
+    pub async fn check_new_file(
+        &self,
+        path: &DrivePath,
+        overwrite: bool,
+    ) -> Result<(PathBuf, bool), AppError> {
+        let name = path
+            .name()
+            .ok_or_else(|| AppError::bad_request("can't write to the root folder"))?;
+        let parent = self
+            .locate_folder(&path.parent().unwrap_or_else(DrivePath::root))
+            .await?;
+        let dest = parent.join(name);
+        let existed = match fs::symlink_metadata(&dest).await {
+            Ok(meta) if meta.is_file() && overwrite => true,
+            Ok(_) => return Err(AppError::conflict(format!("{path} already exists"))),
+            Err(e) if e.kind() == ErrorKind::NotFound => false,
+            Err(e) => return Err(e.into()),
+        };
+        Ok((dest, existed))
+    }
+
+    /// Move a finished file at `src` (on the storage filesystem) to `path`.
+    /// Without `overwrite` this never replaces a file, even one created
+    /// concurrently. Returns the new entry and whether it was created (vs replaced).
+    pub async fn place_file(
+        &self,
+        path: &DrivePath,
+        src: &Path,
+        overwrite: bool,
+    ) -> Result<(Entry, bool), AppError> {
+        let (dest, existed) = self.check_new_file(path, overwrite).await?;
+        if overwrite {
+            fs::rename(src, &dest).await?;
+        } else {
+            // link(2) fails if `dest` exists, closing the check-then-act race.
+            match fs::hard_link(src, &dest).await {
+                Ok(()) => fs::remove_file(src).await?,
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+                    return Err(AppError::conflict(format!("{path} already exists")))
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Ok((self.entry(path).await?, !existed))
     }
 
     pub async fn entry(&self, path: &DrivePath) -> Result<Entry, AppError> {

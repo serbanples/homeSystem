@@ -5,25 +5,51 @@ pub mod api;
 pub mod config;
 pub mod paths;
 pub mod storage;
+pub mod store;
+pub mod sweep;
+pub mod uploads;
 
 use std::sync::Arc;
 
 use axum::{extract::FromRef, Router};
-use hs_core::{auth::TokenVerifier, events::EventBus};
+use hs_core::{auth::TokenVerifier, db::Pool, events::EventBus};
 
-pub use config::Config;
+pub use config::{Config, Settings};
 use storage::Storage;
+use uploads::UploadLocks;
 
 #[derive(Clone)]
 pub struct AppState {
     pub storage: Arc<Storage>,
     pub verifier: Arc<TokenVerifier>,
     pub events: EventBus,
+    pub db: Pool,
+    pub settings: Arc<Settings>,
+    pub upload_locks: Arc<UploadLocks>,
 }
 
 impl FromRef<AppState> for Arc<TokenVerifier> {
     fn from_ref(state: &AppState) -> Self {
         state.verifier.clone()
+    }
+}
+
+impl AppState {
+    pub fn new(
+        storage: Storage,
+        verifier: TokenVerifier,
+        events: EventBus,
+        db: Pool,
+        settings: Settings,
+    ) -> Self {
+        Self {
+            storage: Arc::new(storage),
+            verifier: Arc::new(verifier),
+            events,
+            db,
+            settings: Arc::new(settings),
+            upload_locks: Arc::default(),
+        }
     }
 }
 
@@ -42,10 +68,16 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     api::routes().split_for_parts().1
 }
 
+/// Open storage and the database (running migrations) and connect to the event bus.
 pub async fn init(config: &Config) -> anyhow::Result<AppState> {
-    Ok(AppState {
-        storage: Arc::new(Storage::open(&config.storage_root)?),
-        verifier: Arc::new(TokenVerifier::from_file(&config.public_keys_path)?),
-        events: EventBus::from_config(&config.events).await?,
-    })
+    let storage = Storage::open(&config.storage_root)?;
+    let db = hs_core::db::open_sqlite(&config.db_path()).await?;
+    store::MIGRATOR.run(&db).await?;
+    Ok(AppState::new(
+        storage,
+        TokenVerifier::from_file(&config.public_keys_path)?,
+        EventBus::from_config(&config.events).await?,
+        db,
+        config.settings(),
+    ))
 }
