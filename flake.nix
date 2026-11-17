@@ -44,6 +44,12 @@
           cargoLock.lockFile = ./Cargo.lock;
           cargoBuildFlags = [ "--workspace" ];
           cargoTestFlags = [ "--workspace" ];
+          # sqlx's proc-macro crate (used by `sqlx::migrate!`) links system SQLite.
+          nativeBuildInputs = [ pkgs.pkg-config ];
+          buildInputs = [ pkgs.sqlite ];
+          # Integration tests start a throwaway NATS server (event bus) and make
+          # video thumbnails with ffmpeg.
+          nativeCheckInputs = [ pkgs.nats-server pkgs.ffmpeg-headless ];
         };
       in
       {
@@ -69,12 +75,13 @@
             pkgs.cargo-nextest
             pkgs.sqlx-cli
             pkgs.pkg-config
+            pkgs.sqlite
             pkgs.nodejs_22
             pkgs.pnpm
             pkgs.ffmpeg
             pkgs.nats-server
             pkgs.natscli
-          ] ++ lib.optionals pkgs.stdenv.isLinux [
+          ] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
             pkgs.podman
           ];
 

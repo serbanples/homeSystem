@@ -1,20 +1,45 @@
 [package]
 name = "hs-core"
-description = "Shared building blocks for homeSystem services: config loading, telemetry, errors."
+description = "Shared building blocks for homeSystem services: config, telemetry, HTTP errors and middleware, auth tokens, SQLite."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[features]
+# Test helpers for this and other crates' tests (e.g. a throwaway NATS server).
+testing = ["dep:tempfile"]
+
 [dependencies]
+hs-api-types.workspace = true
+
+anyhow.workspace = true
+async-nats.workspace = true
+axum.workspace = true
+base64.workspace = true
+ed25519-dalek.workspace = true
 figment.workspace = true
+futures.workspace = true
+jsonwebtoken.workspace = true
+rand.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tempfile = { workspace = true, optional = true }
 thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
+hs-core = { path = ".", features = ["testing"] }
 figment = { workspace = true, features = ["test"] }
+http-body-util.workspace = true
+tempfile.workspace = true
 
 [lints]
 workspace = true
