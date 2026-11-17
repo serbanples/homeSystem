@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run the whole stack locally: identity + drive on Unix sockets behind the gateway.
+# Run the whole stack locally: identity + drive on Unix sockets behind the gateway,
+# plus a NATS server for events when `nats-server` is installed (the dev shell has it).
 #
 #   scripts/dev.sh              # gateway on http://127.0.0.1:8080, serves clients/web/dist
 #   scripts/dev.sh --build-web  # build the web client first
@@ -31,6 +32,13 @@ if [ "$build_web" = 1 ]; then
 fi
 
 mkdir -p "$root/config" "$root/run"
+nats_port="${HS_DEV_NATS_PORT:-4222}"
+events_url=""
+if command -v nats-server >/dev/null; then
+  events_url="nats://127.0.0.1:$nats_port"
+else
+  echo "nats-server not found: events stay inside each service" >&2
+fi
 cat > "$root/config/identity.toml" <<EOF
 listen = "unix:$root/run/identity.sock"
 data_dir = "$root/identity"
@@ -41,6 +49,9 @@ listen = "unix:$root/run/drive.sock"
 storage_root = "$root/drive"
 public_keys_path = "$root/keys/public.json"
 EOF
+if [ -n "$events_url" ]; then
+  printf '\n[events]\nurl = "%s"\n' "$events_url" >> "$root/config/drive.toml"
+fi
 cat > "$root/config/gateway.toml" <<EOF
 listen = "127.0.0.1:$port"
 public_keys_path = "$root/keys/public.json"
@@ -80,6 +91,10 @@ pids=()
 cleanup() { kill "${pids[@]}" 2>/dev/null || true; wait 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
+if [ -n "$events_url" ]; then
+  nats-server -js -a 127.0.0.1 -p "$nats_port" -sd "$root/nats" >"$root/nats.log" 2>&1 & pids+=($!)
+  for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$nats_port") 2>/dev/null && break; sleep 0.1; done
+fi
 "$bin/hs-identity" serve & pids+=($!)
 for _ in $(seq 50); do [ -S "$root/run/identity.sock" ] && break; sleep 0.1; done
 "$bin/hs-drive" & pids+=($!)

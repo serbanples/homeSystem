@@ -1,6 +1,6 @@
 use std::{net::SocketAddr, path::PathBuf};
 
-use hs_core::serve::Listen;
+use hs_core::{events::EventsConfig, serve::Listen};
 use serde::{Deserialize, Serialize};
 
 /// `/etc/homesystem/drive.toml` (or `HS_DRIVE__*` env vars).
@@ -12,6 +12,7 @@ pub struct Config {
     pub storage_root: PathBuf,
     /// Public key set published by the identity service.
     pub public_keys_path: PathBuf,
+    pub events: EventsConfig,
 }
 
 impl Default for Config {
@@ -20,6 +21,7 @@ impl Default for Config {
             listen: Listen::Tcp(SocketAddr::from(([127, 0, 0, 1], 8082))),
             storage_root: "/var/lib/homesystem/drive".into(),
             public_keys_path: "/var/lib/homesystem/keys/public.json".into(),
+            events: EventsConfig::default(),
         }
     }
 }

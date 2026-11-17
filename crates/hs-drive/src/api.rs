@@ -12,6 +12,7 @@ use hs_api_types::v1::{
 };
 use hs_core::{
     auth::{AuthUser, Claims},
+    events::drive::{EntryDeleted, EntryMoved, FileCreated},
     http::{ApiJson, ApiPath, ApiQuery},
     AppError, AppResult,
 };
@@ -47,6 +48,25 @@ async fn open_space(
         return Err(AppError::forbidden("the shared space is read-only for you"));
     }
     state.storage.space(space, claims.sub).await
+}
+
+/// The user whose home space this is; `None` for the shared space.
+pub(crate) fn owner(space: Space, claims: &Claims) -> Option<uuid::Uuid> {
+    (space == Space::Home).then_some(claims.sub)
+}
+
+pub(crate) fn file_created(space: Space, claims: &Claims, entry: &Entry) -> FileCreated {
+    FileCreated {
+        space,
+        owner: owner(space, claims),
+        path: entry.path.clone(),
+        size: entry.size,
+        mime_type: entry
+            .mime_type
+            .clone()
+            .unwrap_or_else(|| "application/octet-stream".to_owned()),
+        actor: claims.sub,
+    }
 }
 
 /// List a folder: folders first, then files, by name.
@@ -110,6 +130,15 @@ async fn delete_entry(
     let root = open_space(&state, &claims, space, true).await?;
     root.delete(&path).await?;
     tracing::info!(user = %claims.sub, ?space, %path, "deleted");
+    state
+        .events
+        .publish_or_log(EntryDeleted {
+            space,
+            owner: owner(space, &claims),
+            path: path.to_string(),
+            actor: claims.sub,
+        })
+        .await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -146,9 +175,18 @@ async fn move_entry(
     let from = DrivePath::parse(&req.from)?;
     let to = DrivePath::parse(&req.to)?;
     let root = open_space(&state, &claims, space, true).await?;
-    root.move_entry(&from, &to, req.overwrite)
-        .await
-        .map(ApiJson)
+    let entry = root.move_entry(&from, &to, req.overwrite).await?;
+    state
+        .events
+        .publish_or_log(EntryMoved {
+            space,
+            owner: owner(space, &claims),
+            from: from.to_string(),
+            to: entry.path.clone(),
+            actor: claims.sub,
+        })
+        .await;
+    Ok(ApiJson(entry))
 }
 
 /// Download a file. Supports `Range` (seeking, resuming) and conditional requests.
@@ -210,6 +248,10 @@ async fn upload(
         .write_file(&root, &path, query.overwrite, body)
         .await?;
     tracing::info!(user = %claims.sub, ?space, %path, size = entry.size, "uploaded");
+    state
+        .events
+        .publish_or_log(file_created(space, &claims, &entry))
+        .await;
     let status = if created {
         StatusCode::CREATED
     } else {

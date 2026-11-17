@@ -8,7 +8,10 @@ use axum::{
     Router,
 };
 use hs_api_types::v1::Role;
-use hs_core::auth::{Claims, PublicKeySet, SigningKeyPair, TokenIssuer, TokenVerifier};
+use hs_core::{
+    auth::{Claims, PublicKeySet, SigningKeyPair, TokenIssuer, TokenVerifier},
+    events::EventBus,
+};
 use hs_drive::{storage::Storage, AppState};
 use http_body_util::BodyExt;
 use serde_json::Value;
@@ -17,6 +20,7 @@ use uuid::Uuid;
 
 pub struct TestApp {
     pub router: Router,
+    pub events: EventBus,
     pub dir: tempfile::TempDir,
     issuer: TokenIssuer,
 }
@@ -39,6 +43,10 @@ pub struct TestUser {
 }
 
 pub fn app() -> TestApp {
+    app_with_events(EventBus::memory())
+}
+
+pub fn app_with_events(events: EventBus) -> TestApp {
     let dir = tempfile::tempdir().unwrap();
     let key = SigningKeyPair::generate();
     let state = AppState {
@@ -49,9 +57,11 @@ pub fn app() -> TestApp {
             })
             .unwrap(),
         ),
+        events: events.clone(),
     };
     TestApp {
         router: hs_drive::router(state),
+        events,
         dir,
         issuer: TokenIssuer::new(&key),
     }

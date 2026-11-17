@@ -9,7 +9,7 @@ pub mod storage;
 use std::sync::Arc;
 
 use axum::{extract::FromRef, Router};
-use hs_core::auth::TokenVerifier;
+use hs_core::{auth::TokenVerifier, events::EventBus};
 
 pub use config::Config;
 use storage::Storage;
@@ -18,6 +18,7 @@ use storage::Storage;
 pub struct AppState {
     pub storage: Arc<Storage>,
     pub verifier: Arc<TokenVerifier>,
+    pub events: EventBus,
 }
 
 impl FromRef<AppState> for Arc<TokenVerifier> {
@@ -41,9 +42,10 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
     api::routes().split_for_parts().1
 }
 
-pub fn init(config: &Config) -> anyhow::Result<AppState> {
+pub async fn init(config: &Config) -> anyhow::Result<AppState> {
     Ok(AppState {
         storage: Arc::new(Storage::open(&config.storage_root)?),
         verifier: Arc::new(TokenVerifier::from_file(&config.public_keys_path)?),
+        events: EventBus::from_config(&config.events).await?,
     })
 }
