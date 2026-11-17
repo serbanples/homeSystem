@@ -7,12 +7,12 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use hs_api_types::v1::{
-    ApiError, CreateFolderRequest, Entry, ListQuery, MoveRequest, Page, PageQuery, PathQuery, Role,
-    Space, UploadQuery,
+    ApiError, CreateFolderRequest, DeleteQuery, Entry, ListQuery, MoveRequest, Page, PageQuery,
+    PathQuery, Role, Space, UploadQuery,
 };
 use hs_core::{
     auth::{AuthUser, Claims},
-    events::drive::{EntryDeleted, EntryMoved, FileCreated},
+    events::drive::{EntryMoved, FileCreated},
     http::{ApiJson, ApiPath, ApiQuery},
     AppError, AppResult,
 };
@@ -23,7 +23,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     paths::DrivePath,
     storage::{after_cursor, cursor_for, SpaceRoot},
-    AppState,
+    store, AppState,
 };
 
 const TAG: &str = "drive";
@@ -36,6 +36,9 @@ pub fn routes() -> OpenApiRouter<AppState> {
         .routes(routes!(move_entry))
         .routes(routes!(download, upload))
         .merge(crate::uploads::routes())
+        .merge(crate::trash::routes())
+        .merge(crate::shares::routes())
+        .merge(crate::thumbs::routes())
 }
 
 /// Resolve the space for this request, enforcing write access.
@@ -83,7 +86,12 @@ async fn list_entries(
 ) -> AppResult<ApiJson<Page<Entry>>> {
     let path = DrivePath::parse(&query.path)?;
     let root = open_space(&state, &claims, space, false).await?;
-    let mut entries = root.list(&path).await?;
+    let entries = root.list(&path).await?;
+    Ok(ApiJson(page_of(entries, &query)))
+}
+
+/// One page of a folder listing, per the query's cursor and limit.
+pub(crate) fn page_of(mut entries: Vec<Entry>, query: &ListQuery) -> Page<Entry> {
     if let Some(cursor) = &query.cursor {
         entries = after_cursor(entries, cursor);
     }
@@ -94,10 +102,31 @@ async fn list_entries(
     .effective_limit() as usize;
     let next_cursor = (entries.len() > limit).then(|| cursor_for(&entries[limit - 1]));
     entries.truncate(limit);
-    Ok(ApiJson(Page {
+    Page {
         items: entries,
         next_cursor,
-    }))
+    }
+}
+
+/// Stream a file with `Range` and conditional-request support, named `name`.
+pub(crate) async fn serve_file(
+    file: &std::path::Path,
+    name: Option<&str>,
+    request: Request,
+) -> AppResult<Response> {
+    let mut response = ServeFile::new(file)
+        .oneshot(request)
+        .await
+        .map_err(AppError::internal)?
+        .into_response();
+    if let Some(name) = name {
+        if let Ok(value) = HeaderValue::from_str(&content_disposition(name)) {
+            response
+                .headers_mut()
+                .insert(header::CONTENT_DISPOSITION, value);
+        }
+    }
+    Ok(response)
 }
 
 /// Details of a file or folder.
@@ -116,30 +145,27 @@ async fn get_entry(
     root.entry(&path).await.map(ApiJson)
 }
 
-/// Delete a file, or a folder with everything in it.
+/// Delete a file, or a folder with everything in it: moves it to the space's
+/// trash, or deletes it for good with `permanent=true`.
 #[utoipa::path(delete, path = "/drive/{space}/entry", tag = TAG,
     security(("bearer" = [])),
-    params(("space" = Space, Path), PathQuery),
+    params(("space" = Space, Path), DeleteQuery),
     responses((status = 204), (status = 403, body = ApiError), (status = 404, body = ApiError)))]
 async fn delete_entry(
     State(state): State<AppState>,
     AuthUser(claims): AuthUser,
     ApiPath(space): ApiPath<Space>,
-    ApiQuery(query): ApiQuery<PathQuery>,
+    ApiQuery(query): ApiQuery<DeleteQuery>,
 ) -> AppResult<StatusCode> {
     let path = DrivePath::parse(&query.path)?;
+    if !query.permanent {
+        crate::trash::trash_entry(&state, &claims, space, &path).await?;
+        return Ok(StatusCode::NO_CONTENT);
+    }
     let root = open_space(&state, &claims, space, true).await?;
     root.delete(&path).await?;
-    tracing::info!(user = %claims.sub, ?space, %path, "deleted");
-    state
-        .events
-        .publish_or_log(EntryDeleted {
-            space,
-            owner: owner(space, &claims),
-            path: path.to_string(),
-            actor: claims.sub,
-        })
-        .await;
+    tracing::info!(user = %claims.sub, ?space, %path, "deleted permanently");
+    crate::trash::publish_deleted(&state, &claims, space, &path).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -177,6 +203,14 @@ async fn move_entry(
     let to = DrivePath::parse(&req.to)?;
     let root = open_space(&state, &claims, space, true).await?;
     let entry = root.move_entry(&from, &to, req.overwrite).await?;
+    store::move_shares(
+        &state.db,
+        space,
+        owner(space, &claims),
+        &from.to_string(),
+        &entry.path,
+    )
+    .await?;
     state
         .events
         .publish_or_log(EntryMoved {
@@ -209,19 +243,7 @@ async fn download(
     let path = DrivePath::parse(&query.path)?;
     let root = open_space(&state, &claims, space, false).await?;
     let file = root.file(&path).await?;
-    let mut response = ServeFile::new(&file)
-        .oneshot(request)
-        .await
-        .map_err(AppError::internal)?
-        .into_response();
-    if let Some(name) = path.name() {
-        if let Ok(value) = HeaderValue::from_str(&content_disposition(name)) {
-            response
-                .headers_mut()
-                .insert(header::CONTENT_DISPOSITION, value);
-        }
-    }
-    Ok(response)
+    serve_file(&file, path.name(), request).await
 }
 
 /// Upload a file as the raw request body (best for small files; large files use

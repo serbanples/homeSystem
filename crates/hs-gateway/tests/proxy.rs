@@ -192,3 +192,26 @@ async fn health_check() {
     assert_eq!(res.status, StatusCode::OK);
     assert_eq!(res.bytes, b"ok");
 }
+
+#[tokio::test]
+async fn share_links_pass_without_a_token() {
+    let drive = tcp_upstream("drive").await;
+    let gw = gateway(vec![("/api/v1/drive", &drive)], None);
+    let res = gw
+        .get("/api/v1/drive/public/AbCdEf/content?path=/", None)
+        .await;
+    assert_eq!(res.status, StatusCode::OK);
+    assert_eq!(res.json()["path"], "/api/v1/drive/public/AbCdEf/content");
+    // The prefix is matched as a whole segment.
+    for path in [
+        "/api/v1/drive/publicity/x",
+        "/api/v1/drive/public",
+        "/api/v1/drive/home/entries",
+    ] {
+        assert_eq!(
+            gw.get(path, None).await.status,
+            StatusCode::UNAUTHORIZED,
+            "{path}"
+        );
+    }
+}

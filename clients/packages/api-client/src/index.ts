@@ -32,6 +32,10 @@ export type EntryKind = Schemas["EntryKind"];
 export type Space = Schemas["Space"];
 export type ApiErrorBody = Schemas["ApiError"];
 export type ErrorCode = Schemas["ErrorCode"];
+export type TrashItem = Schemas["TrashItem"];
+export type ShareLink = Schemas["ShareLink"];
+export type SharedItem = Schemas["SharedItem"];
+export type ThumbnailSize = Schemas["ThumbnailSize"];
 
 /** Tokens as persisted by a {@link TokenStore}. */
 export interface Tokens {
@@ -240,6 +244,27 @@ export function createApi(options: ApiOptions) {
       } finally {
         endSession();
       }
+    },
+
+    /** A file's thumbnail as a JPEG blob, or `null` if it can't have one. */
+    async thumbnail(space: Space, path: string, size: ThumbnailSize = "small"): Promise<Blob | null> {
+      const url = `${apiBase}/drive/${space}/thumbnail?path=${encodeURIComponent(path)}&size=${size}`;
+      const response = await authFetch(new Request(url));
+      if (response.status === 404) return null;
+      if (!response.ok) throw await ApiError.fromResponse(response);
+      return response.blob();
+    },
+
+    /** URLs for a share link's public endpoints (no token needed; open them directly). */
+    publicUrls(token: string) {
+      const base = `${apiBase}/drive/public/${encodeURIComponent(token)}`;
+      const q = (path: string) => `path=${encodeURIComponent(path)}`;
+      return {
+        info: base,
+        entries: (path: string) => `${base}/entries?${q(path)}&limit=500`,
+        content: (path: string) => `${base}/content?${q(path)}`,
+        thumbnail: (path: string, size: ThumbnailSize = "small") => `${base}/thumbnail?${q(path)}&size=${size}`,
+      };
     },
 
     /** Authenticated fetch of a file's bytes (supports `Range` via `init.headers`). */

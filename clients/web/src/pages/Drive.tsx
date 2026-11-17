@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type DragEvent } from "react"
 import type { Entry, Space, User } from "@homesystem/api-client";
 import { api, errorMessage, RESUMABLE_THRESHOLD, resumeStore } from "../api";
 import { ConfirmDialog, PromptDialog } from "../components/Dialog";
+import { ShareDialog } from "../components/ShareDialog";
+import { hasThumbnail, iconFor, Thumb } from "../components/Thumb";
 import {
   breadcrumbs,
   folderUrl,
@@ -12,6 +14,7 @@ import {
   validateName,
 } from "../lib/paths";
 import { navigate } from "../lib/router";
+import { trashUrl } from "../lib/routes";
 
 interface Upload {
   id: number;
@@ -26,6 +29,7 @@ type DialogState =
   | { kind: "new-folder" }
   | { kind: "rename"; entry: Entry }
   | { kind: "delete"; entry: Entry }
+  | { kind: "share"; entry: Entry }
   | null;
 
 let uploadIds = 0;
@@ -38,6 +42,7 @@ export function Drive({ space, path, user }: { space: Space; path: string; user:
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const readOnly = space === "shared" && user.role === "child";
+  const canShare = user.role !== "child";
 
   const load = useCallback(async () => {
     setError(null);
@@ -125,6 +130,11 @@ export function Drive({ space, path, user }: { space: Space; path: string; user:
             Download
           </button>
         )}
+        {canShare && (
+          <button className="button small ghost" onClick={() => setDialog({ kind: "share", entry })}>
+            Share
+          </button>
+        )}
         {!readOnly && (
           <>
             <button className="button small ghost" onClick={() => setDialog({ kind: "rename", entry })}>
@@ -180,6 +190,16 @@ export function Drive({ space, path, user }: { space: Space; path: string; user:
         </nav>
         {!readOnly && (
           <div className="actions">
+            <a
+              className="button ghost"
+              href={trashUrl(space)}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(trashUrl(space));
+              }}
+            >
+              Trash
+            </a>
             <button className="button ghost" onClick={() => setDialog({ kind: "new-folder" })}>
               New folder
             </button>
@@ -263,9 +283,13 @@ export function Drive({ space, path, user }: { space: Space; path: string; user:
               <tr key={entry.path}>
                 <td>
                   <div className="name-cell">
-                    <span className="icon" aria-hidden>
-                      {entry.kind === "folder" ? "📁" : iconFor(entry.mimeType)}
-                    </span>
+                    {entry.kind === "file" && hasThumbnail(entry.mimeType) ? (
+                      <Thumb icon={iconFor(entry.mimeType)} load={() => api.thumbnail(space, entry.path)} />
+                    ) : (
+                      <span className="icon" aria-hidden>
+                        {iconFor(entry.mimeType, entry.kind === "folder")}
+                      </span>
+                    )}
                     {entry.kind === "folder" ? (
                       <a
                         href={folderUrl(space, entry.path)}
@@ -337,10 +361,10 @@ export function Drive({ space, path, user }: { space: Space; path: string; user:
           title={`Delete ${dialog.entry.name}?`}
           message={
             dialog.entry.kind === "folder"
-              ? "The folder and everything in it will be deleted permanently."
-              : "The file will be deleted permanently."
+              ? "The folder and everything in it will move to the trash. You can restore it from there for 30 days."
+              : "The file will move to the trash. You can restore it from there for 30 days."
           }
-          confirmLabel="Delete"
+          confirmLabel="Move to trash"
           danger
           onClose={() => setDialog(null)}
           onConfirm={async () => {
@@ -353,17 +377,10 @@ export function Drive({ space, path, user }: { space: Space; path: string; user:
           }}
         />
       )}
+      {dialog?.kind === "share" && (
+        <ShareDialog space={space} entry={dialog.entry} onClose={() => setDialog(null)} />
+      )}
       {dragging && <div className="drop-hint">Drop to upload to {breadcrumbs(path, rootName).at(-1)?.name}</div>}
     </section>
   );
-}
-
-function iconFor(mime?: string): string {
-  if (!mime) return "📄";
-  if (mime.startsWith("image/")) return "🖼️";
-  if (mime.startsWith("video/")) return "🎬";
-  if (mime.startsWith("audio/")) return "🎵";
-  if (mime === "application/pdf") return "📕";
-  if (mime.includes("zip") || mime.includes("compressed")) return "🗜️";
-  return "📄";
 }

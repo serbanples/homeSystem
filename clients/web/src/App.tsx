@@ -2,26 +2,39 @@ import { useEffect, useState } from "react";
 import type { User } from "@homesystem/api-client";
 import { api, onSessionEnded } from "./api";
 import { Drive } from "./pages/Drive";
+import { Links } from "./pages/Links";
 import { Login } from "./pages/Login";
-import { folderUrl, parseFolderUrl } from "./lib/paths";
+import { PublicShare } from "./pages/PublicShare";
+import { Trash } from "./pages/Trash";
+import { folderUrl } from "./lib/paths";
 import { navigate, usePathname } from "./lib/router";
+import { LINKS_URL, parseRoute, type Route } from "./lib/routes";
 
 export function App() {
   const [user, setUser] = useState<User | null>(api.currentUser());
   const pathname = usePathname();
+  const route = parseRoute(pathname);
 
   useEffect(() => onSessionEnded(() => setUser(null)), []);
 
+  // Share links work without an account.
+  if (route?.page === "share") {
+    return <PublicShare token={route.token} path={route.path} />;
+  }
   if (!user) {
     return <Login onLogin={setUser} />;
   }
-
-  const location = parseFolderUrl(pathname);
-  if (!location) {
-    // Anything that isn't a drive URL goes to the home root.
+  if (!route) {
+    // Unknown URLs go to the home root.
     queueMicrotask(() => navigate(folderUrl("home", "/"), true));
     return null;
   }
+
+  const tabs: { label: string; href: string; active: boolean }[] = [
+    { label: "My files", href: folderUrl("home", "/"), active: isSpace(route, "home") },
+    { label: "Shared", href: folderUrl("shared", "/"), active: isSpace(route, "shared") },
+    ...(user.role === "child" ? [] : [{ label: "Links", href: LINKS_URL, active: route.page === "links" }]),
+  ];
 
   return (
     <div className="shell">
@@ -30,18 +43,18 @@ export function App() {
           <img src="/favicon.svg" alt="" width={28} height={28} />
           <span>homeSystem</span>
         </div>
-        <nav className="tabs" aria-label="Spaces">
-          {(["home", "shared"] as const).map((space) => (
+        <nav className="tabs" aria-label="Sections">
+          {tabs.map((tab) => (
             <a
-              key={space}
-              href={folderUrl(space, "/")}
-              aria-current={location.space === space ? "page" : undefined}
+              key={tab.href}
+              href={tab.href}
+              aria-current={tab.active ? "page" : undefined}
               onClick={(e) => {
                 e.preventDefault();
-                navigate(folderUrl(space, "/"));
+                navigate(tab.href);
               }}
             >
-              {space === "home" ? "My files" : "Shared"}
+              {tab.label}
             </a>
           ))}
         </nav>
@@ -57,9 +70,24 @@ export function App() {
           </button>
         </div>
       </header>
-      <main>
-        <Drive key={`${location.space}:${location.path}`} space={location.space} path={location.path} user={user} />
-      </main>
+      <main>{page(route, user)}</main>
     </div>
   );
+}
+
+function isSpace(route: Route, space: "home" | "shared"): boolean {
+  return (route.page === "drive" || route.page === "trash") && route.space === space;
+}
+
+function page(route: Route, user: User) {
+  switch (route.page) {
+    case "drive":
+      return <Drive key={`${route.space}:${route.path}`} space={route.space} path={route.path} user={user} />;
+    case "trash":
+      return <Trash key={route.space} space={route.space} />;
+    case "links":
+      return <Links />;
+    case "share":
+      return null; // handled above
+  }
 }

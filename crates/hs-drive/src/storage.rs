@@ -5,6 +5,8 @@
 //! - `shared/`          – the `shared` space
 //! - `tmp/`             – in-progress single-request uploads
 //! - `uploads/<id>`     – resumable (tus) uploads in progress
+//! - `trash/<id>`       – deleted files and folders, until restored or purged
+//! - `thumbs/`          – cached thumbnails
 //!
 //! Everything is on one filesystem, so finished uploads are moved into place
 //! atomically (rename, or hard link when an existing file must not be replaced).
@@ -40,7 +42,7 @@ pub struct SpaceRoot {
 impl Storage {
     /// Create the layout under `root` if needed.
     pub fn open(root: &Path) -> anyhow::Result<Self> {
-        for dir in ["users", "shared", "tmp", "uploads"] {
+        for dir in ["users", "shared", "tmp", "uploads", "trash", "thumbs"] {
             std::fs::create_dir_all(root.join(dir))?;
         }
         Ok(Self {
@@ -78,6 +80,33 @@ impl Storage {
 
     pub fn tmp_dir(&self) -> PathBuf {
         self.root.join("tmp")
+    }
+
+    pub fn trash_dir(&self) -> PathBuf {
+        self.root.join("trash")
+    }
+
+    /// Where a trashed item's file or folder is kept.
+    pub fn trash_path(&self, id: Uuid) -> PathBuf {
+        self.trash_dir().join(id.simple().to_string())
+    }
+
+    pub fn thumbs_dir(&self) -> PathBuf {
+        self.root.join("thumbs")
+    }
+
+    /// Delete a trashed item's bytes (no error if already gone).
+    pub async fn purge_trashed(&self, id: Uuid) -> std::io::Result<()> {
+        let path = self.trash_path(id);
+        let result = match fs::symlink_metadata(&path).await {
+            Ok(meta) if meta.is_dir() => fs::remove_dir_all(&path).await,
+            Ok(_) => fs::remove_file(&path).await,
+            Err(e) => Err(e),
+        };
+        match result {
+            Err(e) if e.kind() != ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
     }
 
     /// Free bytes on the storage filesystem.
@@ -281,6 +310,66 @@ impl SpaceRoot {
         }
         fs::rename(&src, &dest).await?;
         self.entry(to).await
+    }
+
+    /// Move an entry out of the space to `dest` (a trash slot on the same
+    /// filesystem). Returns the entry as it was.
+    pub async fn move_out(&self, path: &DrivePath, dest: &Path) -> Result<Entry, AppError> {
+        if path.is_root() {
+            return Err(AppError::bad_request("can't delete the root folder"));
+        }
+        let (fs_path, meta) = self.locate_existing(path).await?;
+        let entry = to_entry(path, &meta);
+        fs::rename(&fs_path, dest).await?;
+        Ok(entry)
+    }
+
+    /// Move a file or folder from `src` (outside the space, same filesystem) to
+    /// `path`, creating missing parent folders. Never replaces anything.
+    pub async fn move_in(&self, src: &Path, path: &DrivePath) -> Result<Entry, AppError> {
+        if path.is_root() {
+            return Err(AppError::bad_request("can't restore onto the root folder"));
+        }
+        self.ensure_folder(&path.parent().unwrap_or_else(DrivePath::root))
+            .await?;
+        let src_meta = fs::symlink_metadata(src).await?;
+        if src_meta.is_dir() {
+            let dest = self.locate(path).await?;
+            if fs::symlink_metadata(&dest).await.is_ok() {
+                return Err(AppError::conflict(format!("{path} already exists")));
+            }
+            fs::rename(src, &dest).await?;
+            self.entry(path).await
+        } else {
+            self.place_file(path, src, false)
+                .await
+                .map(|(entry, _)| entry)
+        }
+    }
+
+    /// Create `path` and any missing parents as folders.
+    pub async fn ensure_folder(&self, path: &DrivePath) -> Result<(), AppError> {
+        let mut current = DrivePath::root();
+        for name in path.to_string().split('/').filter(|c| !c.is_empty()) {
+            current = current.join(name);
+            match self.create_folder(&current).await {
+                Ok(_) => {}
+                Err(e) if e.code() == hs_api_types::v1::ErrorCode::Conflict => {
+                    // Exists: fine if it's a folder.
+                    self.locate_folder(&current).await?;
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(())
+    }
+
+    /// Filesystem path and metadata of an existing entry (never a symlink).
+    pub async fn existing(
+        &self,
+        path: &DrivePath,
+    ) -> Result<(PathBuf, std::fs::Metadata), AppError> {
+        self.locate_existing(path).await
     }
 
     pub async fn delete(&self, path: &DrivePath) -> Result<(), AppError> {

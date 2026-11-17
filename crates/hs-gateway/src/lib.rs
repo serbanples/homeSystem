@@ -2,7 +2,7 @@
 //!
 //! For each request: match the routing table (longest prefix) → rate-limit per
 //! client IP (stricter for login) → require a valid access token unless the path
-//! is public → stream it to the upstream service. Non-API paths serve the web
+//! is public (exact `public_paths` or a `public_prefixes` match) → stream it to the upstream service. Non-API paths serve the web
 //! client. Services verify tokens again themselves; the gateway check just keeps
 //! unauthenticated traffic away from them.
 
@@ -35,6 +35,7 @@ use ratelimit::RateLimiter;
 pub struct Gateway {
     routes: Vec<Route>,
     public_paths: Vec<String>,
+    public_prefixes: Vec<String>,
     verifier: TokenVerifier,
     limiter: RateLimiter,
     login_limiter: RateLimiter,
@@ -53,12 +54,21 @@ impl Gateway {
         Self {
             routes,
             public_paths: config.public_paths.clone(),
+            public_prefixes: config.public_prefixes.clone(),
             verifier,
             limiter: RateLimiter::new(rl.requests_per_sec, rl.burst),
             login_limiter: RateLimiter::new(rl.logins_per_min / 60.0, rl.login_burst),
             web_root: config.web_root.clone(),
             https: config.tls.is_some(),
         }
+    }
+
+    fn is_public(&self, path: &str) -> bool {
+        self.public_paths.iter().any(|p| p == path)
+            || self
+                .public_prefixes
+                .iter()
+                .any(|prefix| path.starts_with(prefix.as_str()))
     }
 
     fn route_for(&self, path: &str) -> Option<&Route> {
@@ -106,7 +116,7 @@ async fn handle(State(gw): State<AppState>, req: Request) -> Response {
         return rate_limited(retry_after);
     }
 
-    if !gw.public_paths.iter().any(|p| p == &path) && req.method() != Method::OPTIONS {
+    if !gw.is_public(&path) && req.method() != Method::OPTIONS {
         if let Err(e) = authenticate(&gw, &req) {
             return e.into_response();
         }

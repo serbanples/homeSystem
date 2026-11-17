@@ -54,3 +54,19 @@ pub struct EntryDeleted {
 impl Event for EntryDeleted {
     const SUBJECT: &'static str = "hs.drive.entry.deleted";
 }
+
+/// A file or folder came back from the trash. (Restored files also get a
+/// [`FileCreated`]; a restored folder's contents don't get individual events.)
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntryRestored {
+    pub space: Space,
+    pub owner: Option<Uuid>,
+    pub path: String,
+    pub folder: bool,
+    pub actor: Uuid,
+}
+
+impl Event for EntryRestored {
+    const SUBJECT: &'static str = "hs.drive.entry.restored";
+}

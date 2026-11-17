@@ -19,6 +19,9 @@ pub struct Config {
     pub routes: Vec<Route>,
     /// Exact paths that don't need an access token.
     pub public_paths: Vec<String>,
+    /// Path prefixes that don't need an access token (end them with `/`), e.g.
+    /// share links, which carry their own secret.
+    pub public_prefixes: Vec<String>,
     pub rate_limit: RateLimitConfig,
 }
 
@@ -58,6 +61,8 @@ impl Default for RateLimitConfig {
 }
 
 pub const LOGIN_PATH: &str = "/api/v1/auth/login";
+/// Public share-link endpoints served by the drive.
+pub const SHARE_LINK_PREFIX: &str = "/api/v1/drive/public/";
 
 impl Default for Config {
     fn default() -> Self {
@@ -76,6 +81,7 @@ impl Default for Config {
                 route("/api/v1/drive", &drive),
             ],
             public_paths: vec![LOGIN_PATH.into(), "/api/v1/auth/refresh".into()],
+            public_prefixes: vec![SHARE_LINK_PREFIX.into()],
             rate_limit: RateLimitConfig::default(),
         }
     }

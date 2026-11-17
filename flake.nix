@@ -47,8 +47,9 @@
           # sqlx's proc-macro crate (used by `sqlx::migrate!`) links system SQLite.
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.sqlite ];
-          # Integration tests start a throwaway NATS server (event bus).
-          nativeCheckInputs = [ pkgs.nats-server ];
+          # Integration tests start a throwaway NATS server (event bus) and make
+          # video thumbnails with ffmpeg.
+          nativeCheckInputs = [ pkgs.nats-server pkgs.ffmpeg-headless ];
         };
       in
       {

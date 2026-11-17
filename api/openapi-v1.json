@@ -58,6 +58,25 @@
         ],
         "type": "object"
       },
+      "CreateShareRequest": {
+        "properties": {
+          "expiresInHours": {
+            "description": "Link lifetime in hours (1 hour to 1 year); absent means it never expires.",
+            "format": "int32",
+            "maximum": 8760,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "path": {
+            "description": "File or folder to share.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
       "CreateUserRequest": {
         "properties": {
           "displayName": {
@@ -232,6 +251,128 @@
         ],
         "type": "object"
       },
+      "Page_ShareLink": {
+        "description": "A page of results using cursor pagination (stable under concurrent inserts,\nunlike offsets).",
+        "properties": {
+          "items": {
+            "items": {
+              "description": "A public, read-only link to a file or folder.",
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "description": "The link stops working after this; absent means never.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/EntryKind"
+                },
+                "path": {
+                  "description": "Current path of the shared item (links follow renames and moves).",
+                  "type": "string"
+                },
+                "space": {
+                  "$ref": "#/components/schemas/Space"
+                },
+                "token": {
+                  "description": "Secret part of the link; anyone with it can read the shared item.",
+                  "type": "string"
+                },
+                "url": {
+                  "description": "Path of the share page on the server, e.g. `/s/<token>`.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "token",
+                "url",
+                "space",
+                "path",
+                "kind",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as `cursor` to fetch the next page; absent on the last page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "Page_TrashItem": {
+        "description": "A page of results using cursor pagination (stable under concurrent inserts,\nunlike offsets).",
+        "properties": {
+          "items": {
+            "items": {
+              "description": "Something in a space's trash.",
+              "properties": {
+                "deletedAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/EntryKind"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "originalPath": {
+                  "description": "Where it was when it was deleted (restores go back there by default).",
+                  "type": "string"
+                },
+                "purgeAt": {
+                  "description": "Deleted for good after this.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "size": {
+                  "description": "Bytes; 0 for folders.",
+                  "format": "int64",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "originalPath",
+                "kind",
+                "size",
+                "deletedAt",
+                "purgeAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as `cursor` to fetch the next page; absent on the last page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Page_User": {
         "description": "A page of results using cursor pagination (stable under concurrent inserts,\nunlike offsets).",
         "properties": {
@@ -295,6 +436,16 @@
         ],
         "type": "object"
       },
+      "RestoreRequest": {
+        "description": "Body for restoring a trash item.",
+        "properties": {
+          "path": {
+            "description": "Restore here instead of the original path (e.g. when that name is taken).\nMissing parent folders are created.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Role": {
         "description": "What a user is allowed to do on the server.",
         "enum": [
@@ -336,11 +487,95 @@
         ],
         "type": "object"
       },
+      "ShareLink": {
+        "description": "A public, read-only link to a file or folder.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "The link stops working after this; absent means never.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "path": {
+            "description": "Current path of the shared item (links follow renames and moves).",
+            "type": "string"
+          },
+          "space": {
+            "$ref": "#/components/schemas/Space"
+          },
+          "token": {
+            "description": "Secret part of the link; anyone with it can read the shared item.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Path of the share page on the server, e.g. `/s/<token>`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "url",
+          "space",
+          "path",
+          "kind",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "SharedItem": {
+        "description": "What a share link points at, as seen by anyone holding the link.",
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "description": "Bytes; 0 for folders.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "size"
+        ],
+        "type": "object"
+      },
       "Space": {
         "description": "Which storage area a path refers to.",
         "enum": [
           "home",
           "shared"
+        ],
+        "type": "string"
+      },
+      "ThumbnailSize": {
+        "description": "Thumbnail sizes (longest side, pixels).",
+        "enum": [
+          "small",
+          "large"
         ],
         "type": "string"
       },
@@ -375,6 +610,50 @@
           "expiresIn",
           "refreshToken",
           "user"
+        ],
+        "type": "object"
+      },
+      "TrashItem": {
+        "description": "Something in a space's trash.",
+        "properties": {
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EntryKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "originalPath": {
+            "description": "Where it was when it was deleted (restores go back there by default).",
+            "type": "string"
+          },
+          "purgeAt": {
+            "description": "Deleted for good after this.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "size": {
+            "description": "Bytes; 0 for folders.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "originalPath",
+          "kind",
+          "size",
+          "deletedAt",
+          "purgeAt"
         ],
         "type": "object"
       },
@@ -567,6 +846,301 @@
         "summary": "Exchange a refresh token for a new token pair. The old refresh token stops\nworking; presenting it again revokes the session.",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/drive/public/{token}": {
+      "get": {
+        "operationId": "shared_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedItem"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unknown, expired or revoked link"
+          }
+        },
+        "summary": "What a link points at. No account needed.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/drive/public/{token}/content": {
+      "get": {
+        "operationId": "shared_content",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Path relative to the shared item, starting with `/`.",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "File bytes"
+          },
+          "206": {
+            "description": "Requested byte range"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Download the shared file, or a file inside the shared folder. Supports `Range`.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/drive/public/{token}/entries": {
+      "get": {
+        "operationId": "shared_entries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Folder to list (`/` for the root).",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Opaque cursor from a previous page's `nextCursor`.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum entries (1–500, default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Entry"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List a folder inside a shared folder (paths are relative to the share).",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/drive/public/{token}/thumbnail": {
+      "get": {
+        "operationId": "shared_thumbnail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Image or video file.",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ThumbnailSize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "JPEG image"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Thumbnail of a shared file, or of a file in a shared folder. No account needed.",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/drive/shares": {
+      "get": {
+        "operationId": "list_shares",
+        "parameters": [
+          {
+            "description": "Opaque cursor from a previous page's `nextCursor`; omit for the first page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum items to return (1–500, default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_ShareLink"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Links you created (including expired ones), newest first.",
+        "tags": [
+          "shares"
+        ]
+      }
+    },
+    "/drive/shares/{id}": {
+      "delete": {
+        "operationId": "revoke_share",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke one of your links; it stops working immediately.",
+        "tags": [
+          "shares"
         ]
       }
     },
@@ -795,12 +1369,21 @@
             }
           },
           {
-            "description": "Absolute path within the space, starting with `/` (`/` is the space root).",
+            "description": "Absolute path within the space.",
             "in": "query",
             "name": "path",
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Delete for good instead of moving to the trash.",
+            "in": "query",
+            "name": "permanent",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -830,7 +1413,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a file, or a folder with everything in it.",
+        "summary": "Delete a file, or a folder with everything in it: moves it to the space's\ntrash, or deletes it for good with `permanent=true`.",
         "tags": [
           "drive"
         ]
@@ -1001,6 +1584,355 @@
         "summary": "Move or rename within a space.",
         "tags": [
           "drive"
+        ]
+      }
+    },
+    "/drive/{space}/shares": {
+      "post": {
+        "operationId": "create_share",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Children can't create links"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Share a file or folder through a public link.",
+        "tags": [
+          "shares"
+        ]
+      }
+    },
+    "/drive/{space}/thumbnail": {
+      "get": {
+        "operationId": "thumbnail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "description": "Image or video file.",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ThumbnailSize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "JPEG image"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "No such file, or no thumbnail possible for it"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A JPEG thumbnail of an image or video (generated on first request if needed).",
+        "tags": [
+          "drive"
+        ]
+      }
+    },
+    "/drive/{space}/trash": {
+      "delete": {
+        "operationId": "empty_trash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete everything in the trash for good.",
+        "tags": [
+          "trash"
+        ]
+      },
+      "get": {
+        "operationId": "list_trash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "description": "Opaque cursor from a previous page's `nextCursor`; omit for the first page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum items to return (1–500, default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_TrashItem"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Items in the trash, most recently deleted first.",
+        "tags": [
+          "trash"
+        ]
+      }
+    },
+    "/drive/{space}/trash/{id}": {
+      "delete": {
+        "operationId": "purge_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete one item from the trash for good.",
+        "tags": [
+          "trash"
+        ]
+      }
+    },
+    "/drive/{space}/trash/{id}/restore": {
+      "post": {
+        "operationId": "restore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "space",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Space"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entry"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Something already exists at the destination"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put an item back, at its original path or at `path`. Missing parent folders\nare recreated.",
+        "tags": [
+          "trash"
         ]
       }
     },

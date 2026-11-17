@@ -6,7 +6,9 @@ mod identity;
 mod page;
 
 pub use drive::{
-    CreateFolderRequest, Entry, EntryKind, ListQuery, MoveRequest, PathQuery, Space, UploadQuery,
+    CreateFolderRequest, CreateShareRequest, DeleteQuery, Entry, EntryKind, ListQuery, MoveRequest,
+    PathQuery, RestoreRequest, ShareLink, SharedItem, SharedPathQuery, Space, ThumbnailQuery,
+    ThumbnailSize, TrashItem, UploadQuery,
 };
 pub use error::{ApiError, ErrorCode};
 pub use identity::{
@@ -41,7 +43,7 @@ pub const BEARER_SCHEME: &str = "bearer";
     ),
     servers((url = "/api/v1")),
     // Schemas only used as path/query parameters must be listed here explicitly.
-    components(schemas(ApiError, ErrorCode, Role, Space)),
+    components(schemas(ApiError, ErrorCode, Role, Space, ThumbnailSize)),
     modifiers(&BearerAuth),
 )]
 struct BaseDoc;

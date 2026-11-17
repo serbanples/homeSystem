@@ -57,6 +57,7 @@ listen = "127.0.0.1:$port"
 public_keys_path = "$root/keys/public.json"
 web_root = "$PWD/clients/web/dist"
 public_paths = ["/api/v1/auth/login", "/api/v1/auth/refresh"]
+public_prefixes = ["/api/v1/drive/public/"]
 
 [rate_limit]
 requests_per_sec = 200.0

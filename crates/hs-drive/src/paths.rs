@@ -71,6 +71,20 @@ impl DrivePath {
         Self { components }
     }
 
+    /// `other` (relative to `self`) appended to `self`.
+    pub fn append(&self, other: &Self) -> Self {
+        let mut components = self.components.clone();
+        components.extend(other.components.iter().cloned());
+        Self { components }
+    }
+
+    /// `self` relative to `base`, if it is `base` or inside it.
+    pub fn strip_prefix(&self, base: &Self) -> Option<Self> {
+        self.starts_with(base).then(|| Self {
+            components: self.components[base.components.len()..].to_vec(),
+        })
+    }
+
     /// True if `self` is `other` or inside it.
     pub fn starts_with(&self, other: &Self) -> bool {
         self.components.starts_with(&other.components)

@@ -18,6 +18,10 @@ pub struct Config {
     pub max_upload_bytes: Option<u64>,
     /// Unfinished resumable uploads are discarded after this long without progress.
     pub upload_expiry_hours: u64,
+    /// Trashed items are deleted for good after this many days.
+    pub trash_retention_days: u64,
+    /// ffmpeg binary for video thumbnails (and images the built-in decoders can't read).
+    pub ffmpeg_path: PathBuf,
 }
 
 impl Default for Config {
@@ -29,6 +33,8 @@ impl Default for Config {
             events: EventsConfig::default(),
             max_upload_bytes: None,
             upload_expiry_hours: 24,
+            trash_retention_days: 30,
+            ffmpeg_path: "ffmpeg".into(),
         }
     }
 }
@@ -42,6 +48,8 @@ impl Config {
         Settings {
             max_upload_bytes: self.max_upload_bytes,
             upload_expiry: Duration::from_secs(self.upload_expiry_hours * 60 * 60),
+            trash_retention: Duration::from_secs(self.trash_retention_days * 24 * 60 * 60),
+            ffmpeg_path: self.ffmpeg_path.clone(),
         }
     }
 }
@@ -51,6 +59,8 @@ impl Config {
 pub struct Settings {
     pub max_upload_bytes: Option<u64>,
     pub upload_expiry: Duration,
+    pub trash_retention: Duration,
+    pub ffmpeg_path: PathBuf,
 }
 
 impl Default for Settings {

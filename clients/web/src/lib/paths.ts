@@ -92,3 +92,9 @@ export function parseFolderUrl(pathname: string): { space: "home" | "shared"; pa
     });
   return { space: match[1] as "home" | "shared", path: `/${rest.join("/")}` };
 }
+
+/** `report.pdf` → `report (restored).pdf`. */
+export function restoredName(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? `${name.slice(0, dot)} (restored)${name.slice(dot)}` : `${name} (restored)`;
+}

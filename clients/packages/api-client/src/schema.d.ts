@@ -58,6 +58,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drive/public/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a link points at. No account needed. */
+        get: operations["shared_item"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/public/{token}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the shared file, or a file inside the shared folder. Supports `Range`. */
+        get: operations["shared_content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/public/{token}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a folder inside a shared folder (paths are relative to the share). */
+        get: operations["shared_entries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/public/{token}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Thumbnail of a shared file, or of a file in a shared folder. No account needed. */
+        get: operations["shared_thumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Links you created (including expired ones), newest first. */
+        get: operations["list_shares"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/shares/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke one of your links; it stops working immediately. */
+        delete: operations["revoke_share"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drive/{space}/content": {
         parameters: {
             query?: never;
@@ -108,7 +210,10 @@ export interface paths {
         get: operations["get_entry"];
         put?: never;
         post?: never;
-        /** Delete a file, or a folder with everything in it. */
+        /**
+         * Delete a file, or a folder with everything in it: moves it to the space's
+         *     trash, or deletes it for good with `permanent=true`.
+         */
         delete: operations["delete_entry"];
         options?: never;
         head?: never;
@@ -143,6 +248,95 @@ export interface paths {
         put?: never;
         /** Move or rename within a space. */
         post: operations["move_entry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/{space}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Share a file or folder through a public link. */
+        post: operations["create_share"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/{space}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A JPEG thumbnail of an image or video (generated on first request if needed). */
+        get: operations["thumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/{space}/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Items in the trash, most recently deleted first. */
+        get: operations["list_trash"];
+        put?: never;
+        post?: never;
+        /** Delete everything in the trash for good. */
+        delete: operations["empty_trash"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/{space}/trash/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one item from the trash for good. */
+        delete: operations["purge_item"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/{space}/trash/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an item back, at its original path or at `path`. Missing parent folders
+         *     are recreated.
+         */
+        post: operations["restore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -323,6 +517,15 @@ export interface components {
         CreateFolderRequest: {
             path: string;
         };
+        CreateShareRequest: {
+            /**
+             * Format: int32
+             * @description Link lifetime in hours (1 hour to 1 year); absent means it never expires.
+             */
+            expiresInHours?: number;
+            /** @description File or folder to share. */
+            path: string;
+        };
         CreateUserRequest: {
             /** @description Defaults to the username. */
             displayName?: string;
@@ -392,6 +595,61 @@ export interface components {
          * @description A page of results using cursor pagination (stable under concurrent inserts,
          *     unlike offsets).
          */
+        Page_ShareLink: {
+            items: {
+                /** Format: date-time */
+                createdAt: string;
+                /**
+                 * Format: date-time
+                 * @description The link stops working after this; absent means never.
+                 */
+                expiresAt?: string;
+                /** Format: uuid */
+                id: string;
+                kind: components["schemas"]["EntryKind"];
+                /** @description Current path of the shared item (links follow renames and moves). */
+                path: string;
+                space: components["schemas"]["Space"];
+                /** @description Secret part of the link; anyone with it can read the shared item. */
+                token: string;
+                /** @description Path of the share page on the server, e.g. `/s/<token>`. */
+                url: string;
+            }[];
+            /** @description Pass as `cursor` to fetch the next page; absent on the last page. */
+            nextCursor?: string;
+        };
+        /**
+         * @description A page of results using cursor pagination (stable under concurrent inserts,
+         *     unlike offsets).
+         */
+        Page_TrashItem: {
+            items: {
+                /** Format: date-time */
+                deletedAt: string;
+                /** Format: uuid */
+                id: string;
+                kind: components["schemas"]["EntryKind"];
+                name: string;
+                /** @description Where it was when it was deleted (restores go back there by default). */
+                originalPath: string;
+                /**
+                 * Format: date-time
+                 * @description Deleted for good after this.
+                 */
+                purgeAt: string;
+                /**
+                 * Format: int64
+                 * @description Bytes; 0 for folders.
+                 */
+                size: number;
+            }[];
+            /** @description Pass as `cursor` to fetch the next page; absent on the last page. */
+            nextCursor?: string;
+        };
+        /**
+         * @description A page of results using cursor pagination (stable under concurrent inserts,
+         *     unlike offsets).
+         */
         Page_User: {
             items: {
                 /** Format: date-time */
@@ -411,6 +669,14 @@ export interface components {
         RefreshRequest: {
             refreshToken: string;
         };
+        /** @description Body for restoring a trash item. */
+        RestoreRequest: {
+            /**
+             * @description Restore here instead of the original path (e.g. when that name is taken).
+             *     Missing parent folders are created.
+             */
+            path?: string;
+        };
         /**
          * @description What a user is allowed to do on the server.
          * @enum {string}
@@ -428,11 +694,49 @@ export interface components {
             /** Format: date-time */
             lastUsedAt: string;
         };
+        /** @description A public, read-only link to a file or folder. */
+        ShareLink: {
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description The link stops working after this; absent means never.
+             */
+            expiresAt?: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["EntryKind"];
+            /** @description Current path of the shared item (links follow renames and moves). */
+            path: string;
+            space: components["schemas"]["Space"];
+            /** @description Secret part of the link; anyone with it can read the shared item. */
+            token: string;
+            /** @description Path of the share page on the server, e.g. `/s/<token>`. */
+            url: string;
+        };
+        /** @description What a share link points at, as seen by anyone holding the link. */
+        SharedItem: {
+            /** Format: date-time */
+            expiresAt?: string;
+            kind: components["schemas"]["EntryKind"];
+            mimeType?: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Bytes; 0 for folders.
+             */
+            size: number;
+        };
         /**
          * @description Which storage area a path refers to.
          * @enum {string}
          */
         Space: "home" | "shared";
+        /**
+         * @description Thumbnail sizes (longest side, pixels).
+         * @enum {string}
+         */
+        ThumbnailSize: "small" | "large";
         /** @description Issued on login and refresh. */
         TokenResponse: {
             /** @description Send as `Authorization: Bearer <accessToken>`. */
@@ -450,6 +754,27 @@ export interface components {
             /** @description Always `Bearer`. */
             tokenType: string;
             user: components["schemas"]["User"];
+        };
+        /** @description Something in a space's trash. */
+        TrashItem: {
+            /** Format: date-time */
+            deletedAt: string;
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["EntryKind"];
+            name: string;
+            /** @description Where it was when it was deleted (restores go back there by default). */
+            originalPath: string;
+            /**
+             * Format: date-time
+             * @description Deleted for good after this.
+             */
+            purgeAt: string;
+            /**
+             * Format: int64
+             * @description Bytes; 0 for folders.
+             */
+            size: number;
         };
         /** @description Fields to change; omitted fields stay as they are. */
         UpdateUserRequest: {
@@ -570,6 +895,197 @@ export interface operations {
             };
             /** @description Invalid, expired, reused or revoked refresh token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    shared_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedItem"];
+                };
+            };
+            /** @description Unknown, expired or revoked link */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    shared_content: {
+        parameters: {
+            query?: {
+                /** @description Path relative to the shared item, starting with `/`. */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Requested byte range */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    shared_entries: {
+        parameters: {
+            query?: {
+                /** @description Folder to list (`/` for the root). */
+                path?: string;
+                /** @description Opaque cursor from a previous page's `nextCursor`. */
+                cursor?: string;
+                /** @description Maximum entries (1–500, default 50). */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Entry"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    shared_thumbnail: {
+        parameters: {
+            query?: {
+                /** @description Image or video file. */
+                path?: string;
+                size?: components["schemas"]["ThumbnailSize"];
+            };
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_shares: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from a previous page's `nextCursor`; omit for the first page. */
+                cursor?: string;
+                /** @description Maximum items to return (1–500, default 50). */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ShareLink"];
+                };
+            };
+        };
+    };
+    revoke_share: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -737,8 +1253,10 @@ export interface operations {
     delete_entry: {
         parameters: {
             query: {
-                /** @description Absolute path within the space, starting with `/` (`/` is the space root). */
+                /** @description Absolute path within the space. */
                 path: string;
+                /** @description Delete for good instead of moving to the trash. */
+                permanent?: boolean;
             };
             header?: never;
             path: {
@@ -836,6 +1354,223 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_share: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space: components["schemas"]["Space"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShareRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareLink"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Children can't create links */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    thumbnail: {
+        parameters: {
+            query?: {
+                /** @description Image or video file. */
+                path?: string;
+                size?: components["schemas"]["ThumbnailSize"];
+            };
+            header?: never;
+            path: {
+                space: components["schemas"]["Space"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description No such file, or no thumbnail possible for it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_trash: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from a previous page's `nextCursor`; omit for the first page. */
+                cursor?: string;
+                /** @description Maximum items to return (1–500, default 50). */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                space: components["schemas"]["Space"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_TrashItem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    empty_trash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space: components["schemas"]["Space"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    purge_item: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space: components["schemas"]["Space"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                space: components["schemas"]["Space"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Something already exists at the destination */
             409: {
                 headers: {
                     [name: string]: unknown;

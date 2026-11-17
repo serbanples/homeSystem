@@ -4,9 +4,12 @@
 pub mod api;
 pub mod config;
 pub mod paths;
+pub mod shares;
 pub mod storage;
 pub mod store;
 pub mod sweep;
+pub mod thumbs;
+pub mod trash;
 pub mod uploads;
 
 use std::sync::Arc;
@@ -16,6 +19,7 @@ use hs_core::{auth::TokenVerifier, db::Pool, events::EventBus};
 
 pub use config::{Config, Settings};
 use storage::Storage;
+use thumbs::Thumbnailer;
 use uploads::UploadLocks;
 
 #[derive(Clone)]
@@ -26,6 +30,7 @@ pub struct AppState {
     pub db: Pool,
     pub settings: Arc<Settings>,
     pub upload_locks: Arc<UploadLocks>,
+    pub thumbnailer: Arc<Thumbnailer>,
 }
 
 impl FromRef<AppState> for Arc<TokenVerifier> {
@@ -42,7 +47,9 @@ impl AppState {
         db: Pool,
         settings: Settings,
     ) -> Self {
+        let thumbnailer = Thumbnailer::new(storage.thumbs_dir(), settings.ffmpeg_path.clone());
         Self {
+            thumbnailer: Arc::new(thumbnailer),
             storage: Arc::new(storage),
             verifier: Arc::new(verifier),
             events,
