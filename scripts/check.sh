@@ -81,9 +81,12 @@ if [ "$run_nix" = 1 ]; then
   if command -v nix >/dev/null; then
     nix flake check -L
   elif command -v docker >/dev/null; then
+    # The container has no /dev/kvm: claim the `kvm` feature anyway so the nixosTest
+    # VM checks run, with QEMU falling back to (slow) software emulation.
     docker run --rm -v "$PWD":/src -v hs-nix-store:/nix -w /src nixos/nix sh -c \
       'git config --global --add safe.directory /src &&
-       nix --extra-experimental-features "nix-command flakes" --option sandbox false flake check -L'
+       nix --extra-experimental-features "nix-command flakes" --option sandbox false \
+         --option system-features "nixos-test benchmark big-parallel kvm" flake check -L'
   else
     echo "skipped: neither nix nor docker available" >&2
   fi

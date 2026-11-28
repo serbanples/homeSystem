@@ -11,7 +11,16 @@
   };
 
   outputs = { self, nixpkgs, flake-utils, rust-overlay }:
-    flake-utils.lib.eachDefaultSystem (system:
+    {
+      # `services.homesystem`, with the packages from this flake as defaults.
+      nixosModules.default = { lib, pkgs, ... }:
+        let packages = self.packages.${pkgs.stdenv.hostPlatform.system};
+        in {
+          imports = [ ./os/modules/homesystem.nix ];
+          services.homesystem.package = lib.mkDefault packages.homesystem;
+          services.homesystem.webPackage = lib.mkDefault packages.homesystem-web;
+        };
+    } // flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs {
           inherit system;
@@ -51,10 +60,49 @@
           # video thumbnails with ffmpeg.
           nativeCheckInputs = [ pkgs.nats-server pkgs.ffmpeg-headless ];
         };
+
+        # The web client (static files the gateway serves). Only @homesystem/web and
+        # its workspace dependencies are fetched and installed.
+        webSrc = lib.fileset.toSource {
+          root = ./.;
+          fileset = lib.fileset.unions [
+            ./package.json
+            ./pnpm-lock.yaml
+            ./pnpm-workspace.yaml
+            ./clients/web
+            ./clients/packages
+          ];
+        };
+        pnpm = pkgs.pnpm_10;
+        homesystem-web = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
+          pname = "homesystem-web";
+          version = (lib.importJSON ./clients/web/package.json).version;
+          src = webSrc;
+          pnpmWorkspaces = [ "@homesystem/web..." ];
+          pnpmDeps = pkgs.fetchPnpmDeps {
+            inherit (finalAttrs) pname version src pnpmWorkspaces;
+            inherit pnpm;
+            fetcherVersion = 5;
+            # Update after changing client dependencies: set to lib.fakeHash, build,
+            # and copy the hash from the error.
+            hash = "sha256-J+ux2KsIRwvqFIJydMd3rJX5pA5WoEbXCHGpKzlJxQM=";
+          };
+          nativeBuildInputs = [ pkgs.nodejs_22 pnpm pkgs.pnpmConfigHook ];
+          buildPhase = ''
+            runHook preBuild
+            pnpm --filter @homesystem/web build
+            runHook postBuild
+          '';
+          installPhase = ''
+            runHook preInstall
+            cp -r clients/web/dist $out
+            runHook postInstall
+          '';
+        });
       in
       {
         packages = {
-          inherit homesystem;
+          inherit homesystem homesystem-web;
           default = homesystem;
         };
 
@@ -67,6 +115,9 @@
             cargo fmt --all -- --check
             touch $out
           '';
+        } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          # Boots VMs: the NixOS module end to end (os/tests/).
+          nixos-module = import ./os/tests/module.nix { inherit pkgs self; };
         };
 
         devShells.default = pkgs.mkShell {
