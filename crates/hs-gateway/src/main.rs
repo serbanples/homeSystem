@@ -22,6 +22,12 @@ async fn main() -> anyhow::Result<()> {
                 hs_core::serve::shutdown_signal().await;
                 shutdown.graceful_shutdown(Some(Duration::from_secs(10)));
             });
+            let bound = handle.clone();
+            tokio::spawn(async move {
+                if bound.listening().await.is_some() {
+                    hs_core::systemd::notify_ready();
+                }
+            });
             tracing::info!(listen = %config.listen, "listening (https)");
             axum_server::bind_rustls(config.listen, rustls)
                 .handle(handle)
@@ -33,6 +39,7 @@ async fn main() -> anyhow::Result<()> {
             let listener = tokio::net::TcpListener::bind(config.listen)
                 .await
                 .with_context(|| format!("binding {}", config.listen))?;
+            hs_core::systemd::notify_ready();
             axum::serve(listener, app)
                 .with_graceful_shutdown(hs_core::serve::shutdown_signal())
                 .await?;

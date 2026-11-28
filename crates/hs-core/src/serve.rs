@@ -67,6 +67,7 @@ pub async fn serve(router: Router, listen: &Listen) -> anyhow::Result<()> {
             let listener = tokio::net::TcpListener::bind(addr)
                 .await
                 .with_context(|| format!("binding {addr}"))?;
+            crate::systemd::notify_ready();
             axum::serve(listener, router)
                 .with_graceful_shutdown(shutdown_signal())
                 .await?;
@@ -82,6 +83,7 @@ pub async fn serve(router: Router, listen: &Listen) -> anyhow::Result<()> {
             }
             let listener = tokio::net::UnixListener::bind(path)
                 .with_context(|| format!("binding {}", path.display()))?;
+            crate::systemd::notify_ready();
             axum::serve(listener, router)
                 .with_graceful_shutdown(shutdown_signal())
                 .await?;
